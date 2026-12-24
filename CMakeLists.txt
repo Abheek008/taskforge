@@ -21,6 +21,7 @@ endif()
 
 include(CTest)
 include(cmake/Dependencies.cmake)
+include(cmake/EmbedMigrations.cmake)
 
 # Warning flags for our own targets only, not for third-party code.
 add_library(taskforge_warnings INTERFACE)
@@ -33,8 +34,11 @@ target_compile_options(taskforge_warnings
 )
 
 add_library(taskforge_core
+    src/config.cpp
     src/job.cpp
     src/job_repository.cpp
+    src/migrate.cpp
+    ${PROJECT_BINARY_DIR}/generated/bundled_migrations.cpp
 )
 
 target_include_directories(taskforge_core
@@ -61,9 +65,18 @@ target_link_libraries(taskforge
 
 if(BUILD_TESTING)
     add_executable(taskforge_tests
+        tests/config_test.cpp
         tests/dependencies_test.cpp
-        tests/job_test.cpp
         tests/job_repository_test.cpp
+        tests/job_test.cpp
+        tests/migrate_test.cpp
+        tests/schema_test.cpp
+        tests/support/test_database.cpp
+    )
+
+    target_include_directories(taskforge_tests
+        PRIVATE
+            ${PROJECT_SOURCE_DIR}/tests
     )
 
     target_link_libraries(taskforge_tests

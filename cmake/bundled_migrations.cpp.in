@@ -1,0 +1,12 @@
+// Generated from migrations/*.sql by cmake/EmbedMigrations.cmake. Do not edit.
+#include "taskforge/migrate.h"
+
+namespace taskforge {
+
+const std::vector<Migration>& bundled_migrations() {
+    static const std::vector<Migration> migrations{
+@MIGRATION_ENTRIES@    };
+    return migrations;
+}
+
+}  // namespace taskforge

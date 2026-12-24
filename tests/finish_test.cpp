@@ -2,8 +2,10 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "support/test_database.h"
 #include "taskforge/job_repository.h"
@@ -49,14 +51,26 @@ protected:
     }
 
     bool complete(const Job& job) const {
-        return with_repository([&](JobRepository& r) { return r.complete(job); });
+        return with_repository([&](JobRepository& r) { return r.complete(claim_of(job)); });
     }
 
     std::optional<JobStatus> fail(const Job& job, const taskforge::Failure& failure) const {
-        return with_repository([&](JobRepository& r) { return r.fail(job, failure); });
+        return with_repository([&](JobRepository& r) { return r.fail(claim_of(job), failure); });
     }
 
-    // What the reaper will do in Phase 3: take the job from its worker.
+    std::vector<taskforge::Claim> renew(const Job& job) const {
+        return with_repository([&](JobRepository& r) { return r.renew({claim_of(job)}, 60s); });
+    }
+
+    void expire(const Job& job) const {
+        auto connection = connect();
+        pqxx::work tx(connection);
+        tx.exec("UPDATE jobs SET lease_until = now() - interval '1 ms' WHERE id = $1",
+                pqxx::params{job.id});
+        tx.commit();
+    }
+
+    // Gives the job up, as the reaper does.
     void take_away(const Job& job) const {
         auto connection = connect();
         pqxx::work tx(connection);
@@ -128,6 +142,34 @@ TEST_F(FinishTest, StaleWorkerCannotFinishJob) {
     EXPECT_FALSE(complete(wrong_owner));
 
     EXPECT_TRUE(complete(current));
+}
+
+TEST_F(FinishTest, ExpiredLeaseCannotBeUsedEvenBeforeAnyoneNotices) {
+    const Job job = add_and_claim();
+    expire(job);
+
+    EXPECT_FALSE(complete(job));
+    EXPECT_FALSE(fail(job, {.error = "late"}));
+    EXPECT_TRUE(renew(job).empty()) << "an expired lease must not come back to life";
+    EXPECT_EQ(reload(job).status, JobStatus::Running);
+}
+
+TEST_F(FinishTest, RenewExtendsOnlyTheCurrentClaim) {
+    const Job job = add_and_claim();
+
+    EXPECT_EQ(renew(job), std::vector{claim_of(job)});
+    const Job renewed = reload(job);
+    EXPECT_GT(renewed.lease_until, job.lease_until);
+    EXPECT_GT(renewed.heartbeat_at, job.heartbeat_at);
+    EXPECT_EQ(renewed.updated_at, job.updated_at) << "a heartbeat is not a state change";
+
+    Job other = job;
+    other.lease_owner = "someone else";
+    EXPECT_TRUE(renew(other).empty());
+    other = job;
+    other.attempts = 2;
+    EXPECT_TRUE(renew(other).empty());
+    EXPECT_EQ(reload(job).lease_until, renewed.lease_until);
 }
 
 TEST_F(FinishTest, StoresUnusualErrorText) {

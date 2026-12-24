@@ -62,6 +62,9 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Test
         run: ctest --preset ${{ matrix.preset }} --parallel 4
+      - name: Kill workers and PostgreSQL under load
+        if: matrix.preset == 'debug'
+        run: tests/chaos/run.sh
 
   macos:
     name: macOS, build and unit tests

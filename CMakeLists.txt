@@ -39,17 +39,26 @@ target_compile_options(taskforge_warnings
 )
 
 add_library(taskforge_core
+    src/backoff.cpp
+    src/cancellation.cpp
     src/config.cpp
+    src/connection.cpp
     src/connection_pool.cpp
     src/enqueue.cpp
     src/handler_registry.cpp
+    src/heartbeat.cpp
     src/http_api.cpp
+    src/http_server.cpp
     src/job.cpp
     src/job_json.cpp
     src/job_repository.cpp
     src/job_service.cpp
+    src/log.cpp
+    src/maintenance.cpp
+    src/metrics.cpp
     src/migrate.cpp
     src/worker_pool.cpp
+    src/worker_process.cpp
     ${PROJECT_BINARY_DIR}/generated/bundled_migrations.cpp
 )
 
@@ -64,6 +73,7 @@ target_link_libraries(taskforge_core
         nlohmann_json::nlohmann_json
     PRIVATE
         httplib::httplib
+        prometheus-cpp::core
         spdlog::spdlog
         taskforge_warnings
 )
@@ -107,18 +117,35 @@ target_link_libraries(taskforge
 )
 
 if(BUILD_TESTING)
+    # A worker program that the crash tests start and kill.
+    add_executable(taskforge_test_worker
+        tests/support/test_worker.cpp
+    )
+
+    target_link_libraries(taskforge_test_worker
+        PRIVATE
+            taskforge_core
+            taskforge_warnings
+    )
+
     add_executable(taskforge_tests
+        tests/backoff_test.cpp
+        tests/cancellation_test.cpp
         tests/claim_test.cpp
         tests/config_test.cpp
         tests/connection_pool_test.cpp
+        tests/crash_test.cpp
         tests/email_handler_test.cpp
         tests/enqueue_test.cpp
         tests/finish_test.cpp
         tests/handler_registry_test.cpp
+        tests/heartbeat_test.cpp
         tests/http_api_test.cpp
         tests/job_json_test.cpp
         tests/job_test.cpp
+        tests/metrics_test.cpp
         tests/migrate_test.cpp
+        tests/reaper_test.cpp
         tests/schema_test.cpp
         tests/support/test_database.cpp
         tests/worker_pool_test.cpp
@@ -137,6 +164,12 @@ if(BUILD_TESTING)
             GTest::gtest_main
             httplib::httplib
     )
+
+    target_compile_definitions(taskforge_tests
+        PRIVATE
+            TEST_WORKER_PATH="$<TARGET_FILE:taskforge_test_worker>"
+    )
+    add_dependencies(taskforge_tests taskforge_test_worker)
 
     include(GoogleTest)
     gtest_discover_tests(taskforge_tests

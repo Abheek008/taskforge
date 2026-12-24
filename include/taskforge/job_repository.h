@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <compare>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -8,6 +9,7 @@
 
 #include <pqxx/pqxx>
 
+#include "taskforge/backoff.h"
 #include "taskforge/job.h"
 
 namespace taskforge {
@@ -19,10 +21,39 @@ struct ClaimRequest {
     std::chrono::milliseconds lease{std::chrono::seconds{30}};
 };
 
+// Proof of which claim a worker holds. attempts never goes down, so an old
+// claim can never look like a newer one, even for the same worker.
+struct Claim {
+    std::int64_t job_id{};
+    std::string worker_id{};
+    int attempt{};
+
+    auto operator<=>(const Claim&) const = default;
+};
+
+// The claim of a job returned by JobRepository::claim().
+Claim claim_of(const Job& claimed);
+
 struct Failure {
     std::string error{};
     bool permanent{false};  // true: do not try again
     std::chrono::milliseconds retry_delay{0};
+};
+
+struct ReapedJob {
+    std::int64_t id{};
+    std::string queue;
+    std::string type;
+    JobStatus status{};
+    int attempts{};
+};
+
+struct QueueStats {
+    std::string queue{};
+    std::int64_t pending{};
+    std::int64_t running{};
+    std::int64_t dead{};
+    double oldest_due_seconds{};  // zero if no job is due
 };
 
 struct JobFilter {
@@ -58,17 +89,40 @@ public:
     // rollback or lost connection makes them pending again.
     std::vector<Job> claim(const ClaimRequest& request);
 
-    // Both finish a job returned by claim(). They change it only if that claim
-    // is still the current one: the owner and attempt number must match. This
-    // is what stops a worker that lost its job from overwriting the new owner.
+    // The functions below act on a claimed job, and change it only while the
+    // claim is current: same owner, same attempt, and a lease that has not
+    // expired by the database's clock. This stops a worker that lost its job
+    // from changing it.
+
+    // Extends the leases and returns the claims that are still current.
+    std::vector<Claim> renew(const std::vector<Claim>& claims, std::chrono::milliseconds lease);
 
     // Marks the job done. Returns false if the claim is no longer current.
-    bool complete(const Job& claimed);
+    bool complete(const Claim& claim);
 
     // Makes the job pending again after the delay, or dead if the failure is
     // permanent or no attempts are left. Returns the new status, or nothing if
     // the claim is no longer current.
-    std::optional<JobStatus> fail(const Job& claimed, const Failure& failure);
+    std::optional<JobStatus> fail(const Claim& claim, const Failure& failure);
+
+    // Makes the job pending again at once, for a worker that is shutting down.
+    // The job is not at fault, so it gets the attempt back, as a higher
+    // max_attempts. Returns false if the claim is no longer current.
+    bool release(const Claim& claim);
+
+    // Makes a dead job pending again with `extra_attempts` more tries. Raises
+    // max_attempts rather than resetting attempts, because attempts must never
+    // go down (see Claim). Returns false if the job does not exist or is not dead.
+    bool retry_dead(std::int64_t id, int extra_attempts);
+
+    // Takes up to `limit` jobs whose lease has expired away from their
+    // workers, and returns them. Each becomes pending again after a random
+    // backoff, or dead if no attempts are left. Safe to run from several
+    // places at once: jobs that another transaction has locked are skipped.
+    std::vector<ReapedJob> reap(int limit, const BackoffPolicy& backoff);
+
+    // Counts unfinished and dead jobs in every queue that has any.
+    std::vector<QueueStats> queue_stats();
 
 private:
     pqxx::transaction_base& tx_;

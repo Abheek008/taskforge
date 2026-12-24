@@ -54,7 +54,7 @@ The SQL is the product, so database behaviour is tested against real PostgreSQL 
 | Exhaustion | Handler always fails | Dead at `max_attempts` with its error |
 | Exceptions | Throw a standard and a non-standard exception | Worker survives, job retries |
 | Crash | `SIGKILL` a real worker process mid-job | Another worker finishes the job |
-| Hung handler | Ignore cancellation past the maximum runtime | Job recovered elsewhere, slot reported hung |
+| Hung handler | Ignore cancellation past the maximum runtime | Job recovered elsewhere, slot reported overdue |
 | Lost completion reply | Cut the connection during commit | No false "lost ownership" report |
 | Graceful shutdown | `SIGTERM` with a short job running | Finishes, exits 0, nothing new claimed |
 | Graceful shutdown | Cooperative long job | Released to pending, attempt given back |
@@ -66,14 +66,22 @@ Crash and signal tests start real processes. Killing a thread would not test the
 
 The test handler inserts into `job_effects`, whose primary key is the job ID. After a forced rerun there must be **two executions and one effect**. A second handler without that protection shows the duplicate, which proves the test can detect one.
 
-## Chaos (Phase 5)
+## Crashes and chaos
 
-Enqueue under load while killing workers and restarting PostgreSQL at random. The client records every ID the server acknowledged. Afterwards:
+`crash_test.cpp` starts real worker processes and sends them `SIGKILL` or `SIGTERM`. Its last test runs 1,500 jobs on three processes, with random kills and two database outages, one longer than a lease.
 
-1. Every acknowledged job exists. This is the "zero lost" check.
-2. After draining, every job is done or dead.
-3. No job has more than one effect.
-4. Duplicate executions are counted and reported, not hidden.
+That test can use about 35 database connections, and PostgreSQL allows 100, so do not run several copies of the suite against one server at once.
+
+`tests/chaos/run.sh` goes further. It starts its own PostgreSQL container, and clients post jobs through the API while worker processes and PostgreSQL itself are killed. The clients record every ID the API acknowledged. Afterwards:
+
+1. Every acknowledged job exists and is done. This is the "zero lost" check.
+2. There is exactly one job for each idempotency key, although clients repeat requests.
+3. Every job has exactly one protected effect.
+4. Repeated runs and unprotected effects are printed, not hidden.
+
+`docker kill` tests PostgreSQL's crash recovery, not a power failure: the operating system keeps running. Phase 5 adds more scenarios and repeated runs.
+
+Database outages inside the test suite are simulated by closing a test database to connections, so that other tests are not disturbed. A small proxy covers the case where a commit succeeds but its answer is lost.
 
 ## CI
 

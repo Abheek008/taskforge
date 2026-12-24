@@ -11,12 +11,12 @@
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
-#include <thread>
 #include <utility>
 
 #include <httplib.h>
-#include <spdlog/spdlog.h>
 
+#include "http_server.h"
+#include "log_event.h"
 #include "taskforge/job_json.h"
 
 namespace taskforge {
@@ -26,27 +26,8 @@ using httplib::Request;
 using httplib::Response;
 using nlohmann::json;
 
-constexpr std::size_t max_body_bytes = 256 * 1024;
 constexpr int default_page_size = 50;
 constexpr int max_page_size = 100;
-
-void send_json(Response& response, int status, const json& body) {
-    response.status = status;
-    response.set_content(body.dump(), "application/json");
-}
-
-void send_error(Response& response, int status, const std::string& code, const std::string& message,
-                const std::string& field = "") {
-    json error{{"code", code}, {"message", message}};
-    if (!field.empty()) {
-        error["field"] = field;
-    }
-    send_json(response, status, {{"error", error}});
-}
-
-void send_not_found(Response& response) {
-    send_error(response, 404, "not_found", "no such job or route");
-}
 
 // Requiring this type also stops web pages from posting here through a user's
 // browser: a cross-site JSON request needs permission that we never give.
@@ -101,17 +82,28 @@ JobFilter read_filter(const Request& request) {
     return filter;
 }
 
-void enqueue_job(JobService& service, const Request& request, Response& response) {
+// Returns nothing if it has already sent an error.
+std::optional<json> read_body(const Request& request, Response& response) {
     if (!is_json(request)) {
-        return send_error(response, 415, "unsupported_media_type", "send application/json");
+        send_error(response, 415, "unsupported_media_type", "send application/json");
+        return std::nullopt;
     }
-    json body;
     try {
-        body = json::parse(request.body);
+        return json::parse(request.body);
     } catch (const json::exception&) {
-        return send_error(response, 400, "invalid_json", "the body is not valid JSON");
+        send_error(response, 400, "invalid_json", "the body is not valid JSON");
+        return std::nullopt;
     }
-    const EnqueueResult result = service.enqueue(new_job_from_json(std::move(body)));
+}
+
+void enqueue_job(JobService& service, Metrics& metrics, const Request& request, Response& response) {
+    auto body = read_body(request, response);
+    if (!body) {
+        return;
+    }
+    const NewJob job = new_job_from_json(std::move(*body));
+    const EnqueueResult result = service.enqueue(job);
+    metrics.enqueued(job.queue, result.created);
     response.set_header("Location", "/v1/jobs/" + std::to_string(result.id));
     send_json(response, result.created ? 201 : 200, {{"id", result.id}, {"created", result.created}});
 }
@@ -119,6 +111,20 @@ void enqueue_job(JobService& service, const Request& request, Response& response
 void get_job(JobService& service, const Request& request, Response& response) {
     const auto id = parse_positive<std::int64_t>(request.path_params.at("id"));
     const auto job = id ? service.find(*id) : std::nullopt;
+    if (!job) {
+        return send_not_found(response);
+    }
+    send_json(response, 200, job_to_json(*job));
+}
+
+void retry_job(JobService& service, const Request& request, Response& response) {
+    const auto body = read_body(request, response);
+    if (!body) {
+        return;
+    }
+    const int extra_attempts = extra_attempts_from_json(*body);
+    const auto id = parse_positive<std::int64_t>(request.path_params.at("id"));
+    const auto job = id ? service.retry(*id, extra_attempts) : std::nullopt;
     if (!job) {
         return send_not_found(response);
     }
@@ -154,66 +160,45 @@ void send_exception(const std::exception_ptr& exception, Response& response) {
         send_error(response, 400, "unknown_field", error.what(), error.field());
     } catch (const InvalidJob& error) {
         send_error(response, 400, "invalid_field", error.what(), error.field());
+    } catch (const NotDead& error) {
+        send_error(response, 409, "not_dead", error.what());
     } catch (const OutcomeUnknown& error) {
-        spdlog::error("commit outcome unknown: {}", error.what());
+        log_event(spdlog::level::err, "commit_outcome_unknown", {{"error", error.what()}});
         send_error(response, 503, "outcome_unknown",
-                   "the job may have been saved; retry with the same idempotency key");
+                   "the change may have been saved; check before trying again");
     } catch (const Unavailable& error) {
-        spdlog::error("database unavailable: {}", error.what());
+        log_event(spdlog::level::err, "database_unavailable", {{"error", error.what()}});
         send_error(response, 503, "unavailable", "the database is unavailable; nothing was saved");
     } catch (const std::exception& error) {
-        spdlog::error("request failed: {}", error.what());
+        log_event(spdlog::level::err, "request_failed", {{"error", error.what()}});
         send_error(response, 500, "internal", "unexpected error");
     } catch (...) {
-        spdlog::error("request failed with an unknown exception");
+        log_event(spdlog::level::err, "request_failed", {{"error", "unknown exception"}});
         send_error(response, 500, "internal", "unexpected error");
-    }
-}
-
-// Gives errors that the HTTP library raises by itself the same JSON form.
-void fill_empty_error(const Request&, Response& response) {
-    if (!response.body.empty()) {
-        return;
-    }
-    switch (response.status) {
-        case 404: return send_not_found(response);
-        case 413: return send_error(response, 413, "payload_too_large", "the body is over 256 KiB");
-        default: return send_error(response, response.status, "http_error", "the request was refused");
     }
 }
 
 }  // namespace
 
 struct HttpApi::Impl {
-    httplib::Server server;
-    std::thread listener;
+    explicit Impl(int threads) : server(threads) {}
+    HttpServer server;
 };
 
-HttpApi::HttpApi(JobService& service, int threads) : impl_(std::make_unique<Impl>()) {
-    auto& server = impl_->server;
-    server.new_task_queue = [threads] {
-        return new httplib::ThreadPool(static_cast<std::size_t>(threads));
-    };
-    server.set_payload_max_length(max_body_bytes);
-    server.set_read_timeout(std::chrono::seconds{5});
-    server.set_write_timeout(std::chrono::seconds{5});
-    // The default options let two servers share a port, which would hide a
-    // second copy started by mistake.
-    server.set_socket_options([](socket_t socket) {
-        const int on = 1;
-        setsockopt(socket, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
-    });
-
+HttpApi::HttpApi(JobService& service, int threads, std::shared_ptr<Metrics> metrics)
+    : impl_(std::make_unique<Impl>(threads)) {
+    auto& server = impl_->server.routes;
     server.set_exception_handler([](const Request&, Response& response, std::exception_ptr error) {
         send_exception(error, response);
     });
-    server.set_error_handler(fill_empty_error);
     server.set_logger([](const Request& request, const Response& response) {
-        spdlog::info("{} {} {}", request.method, request.path, response.status);
+        log_event(spdlog::level::info, "http_request",
+                  {{"method", request.method}, {"path", request.path}, {"status", response.status}});
     });
+    impl_->server.add_monitoring(metrics);
 
-    server.Post("/v1/jobs", [&service](const Request& request, Response& response) {
-        enqueue_job(service, request, response);
+    server.Post("/v1/jobs", [&service, metrics](const Request& request, Response& response) {
+        enqueue_job(service, *metrics, request, response);
     });
     server.Get("/v1/jobs", [&service](const Request& request, Response& response) {
         list_jobs(service, request, response);
@@ -221,9 +206,8 @@ HttpApi::HttpApi(JobService& service, int threads) : impl_(std::make_unique<Impl
     server.Get("/v1/jobs/:id", [&service](const Request& request, Response& response) {
         get_job(service, request, response);
     });
-    // Does not touch the database: restarting this process would not fix it.
-    server.Get("/healthz", [](const Request&, Response& response) {
-        send_json(response, 200, {{"status", "ok"}});
+    server.Post("/v1/jobs/:id/retry", [&service](const Request& request, Response& response) {
+        retry_job(service, request, response);
     });
     server.Get("/readyz", [&service](const Request&, Response& response) {
         if (service.ready()) {
@@ -234,32 +218,14 @@ HttpApi::HttpApi(JobService& service, int threads) : impl_(std::make_unique<Impl
     });
 }
 
-HttpApi::~HttpApi() {
-    stop();
-}
+HttpApi::~HttpApi() = default;
 
 int HttpApi::start(const std::string& host, int port) {
-    auto& server = impl_->server;
-    if (port == 0) {
-        port = server.bind_to_any_port(host);
-    } else if (!server.bind_to_port(host, port)) {
-        port = -1;
-    }
-    if (port < 0) {
-        throw std::runtime_error("cannot listen on " + host + "; is the port already in use?");
-    }
-    impl_->listener = std::thread([&server] { server.listen_after_bind(); });
-    server.wait_until_ready();
-    spdlog::info("API listening on {}:{}", host, port);
-    return port;
+    return impl_->server.start(host, port);
 }
 
 void HttpApi::stop() {
-    if (impl_->listener.joinable()) {
-        impl_->server.stop();
-        impl_->listener.join();
-        spdlog::info("API stopped");
-    }
+    impl_->server.stop();
 }
 
 }  // namespace taskforge

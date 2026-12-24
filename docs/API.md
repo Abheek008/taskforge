@@ -6,8 +6,6 @@ Status: approved design. The README lists what is implemented so far.
 - There is **no authentication**. The server listens on `127.0.0.1` by default.
 - An API enqueue runs in its own transaction. It is not atomic with changes your application makes elsewhere; use the C++ library for that.
 
-**Not built yet:** `POST /v1/jobs/{id}/retry` and `GET /metrics` arrive in Phase 3.
-
 | Method and path | Purpose |
 |---|---|
 | `POST /v1/jobs` | Enqueue |
@@ -87,7 +85,7 @@ List items contain every job field except `payload`. `next_cursor` is `null` on 
 
 ## Retry a dead job: `POST /v1/jobs/{id}/retry`
 
-The body is optional: `{"extra_attempts": 5}` (1–100, default 5).
+Send `{"extra_attempts": 5}` (1–100), or `{}` for the default of 5. The `Content-Type` must be `application/json`.
 
 **200 OK** returns the job, now `pending`. `attempts` is not reset; `max_attempts` becomes `attempts + extra_attempts`. If two people retry at once, one succeeds and the other receives 409.
 
@@ -114,4 +112,4 @@ The body is optional: `{"extra_attempts": 5}` (1–100, default 5).
 | 503 | `unavailable` | Database unavailable, busy or too slow; nothing was written |
 | 503 | `outcome_unknown` | Connection failed during commit; the job may exist |
 
-After `outcome_unknown` or a client timeout, retry with the **same idempotency key**. Without one, a retry can create a second job.
+After `outcome_unknown` or a client timeout, enqueue again with the **same idempotency key**. Without one, that can create a second job. For a retry of a dead job, look at the job first.

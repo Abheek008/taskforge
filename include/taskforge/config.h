@@ -22,11 +22,22 @@ struct Config {
     int workers{4};
     std::chrono::milliseconds poll_interval{500};
     std::chrono::milliseconds lease{std::chrono::seconds{30}};
+    std::chrono::milliseconds heartbeat{std::chrono::seconds{10}};
+    std::chrono::milliseconds reap_interval{std::chrono::seconds{5}};
+    std::chrono::milliseconds max_runtime{std::chrono::minutes{15}};
+    std::chrono::milliseconds backoff_base{std::chrono::seconds{1}};
+    std::chrono::milliseconds backoff_cap{std::chrono::minutes{5}};
+    std::chrono::milliseconds shutdown_grace{std::chrono::seconds{25}};
 
     // Used by `taskforge api`. It has no authentication, so keep it local.
     std::string http_host{"127.0.0.1"};
     int http_port{8080};
     int api_pool_size{8};
+
+    // Where `taskforge worker` serves /metrics; 0 turns it off. Uses http_host.
+    int metrics_port{9091};
+
+    std::string log_level{"info"};
 };
 
 // Returns a setting's value, or nothing if it is not set.

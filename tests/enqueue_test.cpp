@@ -203,6 +203,21 @@ TEST_F(EnqueueTest, SameKeyInAnotherQueueIsAnotherJob) {
     EXPECT_TRUE(enqueue_and_commit(other).created);
 }
 
+TEST_F(EnqueueTest, KeyOfFinishedJobIsStillTaken) {
+    for (const std::string status : {"done", "dead"}) {
+        const auto first = enqueue_and_commit(keyed_job(status));
+        auto connection = connect();
+        pqxx::work tx(connection);
+        tx.exec("UPDATE jobs SET status = $1, completed_at = now() WHERE id = $2",
+                pqxx::params{status, first.id});
+        tx.commit();
+
+        const auto second = enqueue_and_commit(keyed_job(status));
+        EXPECT_FALSE(second.created) << status;
+        EXPECT_EQ(second.id, first.id) << status;
+    }
+}
+
 TEST_F(EnqueueTest, ConcurrentDuplicatesCreateOneJob) {
     constexpr int callers = 16;
     std::vector<pqxx::connection> connections;

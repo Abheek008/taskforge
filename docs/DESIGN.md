@@ -162,7 +162,7 @@ PostgreSQL never updates in place. Each claim, heartbeat and completion leaves a
 - **Heartbeats avoid index writes.** `lease_until` is deliberately not indexed. An update that touches no indexed column can be a heap-only (HOT) update. In a small scratch test on PostgreSQL 17, 91% of heartbeats were HOT with this design and 0% with an index on `lease_until`. The heap was not smaller in that short run, so total bloat still has to be measured in Phase 5.
 - `fillfactor = 80` leaves room on each page for those new versions.
 - Autovacuum settings for this table are tuned from Phase 5 measurements, not guessed.
-- Finished jobs are removed in small batches by an optional retention task. It is off by default because it also ends idempotency protection for those jobs.
+- Finished jobs are never removed yet, so the table grows. A cleanup task would also end idempotency protection for the jobs it deletes. Phase 5 measures the cost.
 - Long transactions elsewhere in the database stop vacuum from cleaning up. This is a known operational risk.
 
 ## 3. Job lifecycle
@@ -179,7 +179,7 @@ stateDiagram-v2
     running --> dead: permanent failure or no attempts left
     running --> dead: lease expired with no attempts left
     dead --> pending: manual retry
-    done --> [*]: retention
+    done --> [*]
 ```
 
 Each transition is one SQL statement in one short transaction. Any other transition is a bug.
@@ -203,7 +203,7 @@ What happens when:
 - **It succeeds:** a guarded update marks it done.
 - **It fails:** it returns to pending with a delay, or becomes dead.
 - **The worker crashes:** nothing happens until the lease expires. The reaper then returns the job.
-- **A lease expires but the reaper has not run:** the original worker still owns the job and may renew or finish it.
+- **A lease expires but the reaper has not run:** the worker has already lost the job. It can no longer renew, finish or release it.
 - **Attempts run out:** the job becomes dead, stays in the table with `last_error`, and waits for a person.
 
 ## 4. Concurrency and correctness
@@ -243,7 +243,8 @@ A zombie is a worker that stalls, loses its lease and then wakes up believing it
 UPDATE jobs
 SET status = 'done', completed_at = now(), updated_at = now(),
     lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
-WHERE id = $1 AND lease_owner = $2 AND attempts = $3 AND status = 'running';
+WHERE id = $1 AND lease_owner = $2 AND attempts = $3
+  AND status = 'running' AND lease_until > now();
 
 -- fail: $4 permanent, $5 delay in ms, $6 error
 UPDATE jobs
@@ -253,7 +254,8 @@ SET status       = CASE WHEN $4 OR attempts >= max_attempts THEN 'dead' ELSE 'pe
                         ELSE now() + $5 * interval '1 ms' END,
     last_error   = left($6, 4096), updated_at = now(),
     lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
-WHERE id = $1 AND lease_owner = $2 AND attempts = $3 AND status = 'running'
+WHERE id = $1 AND lease_owner = $2 AND attempts = $3
+  AND status = 'running' AND lease_until > now()
 RETURNING status;
 ```
 
@@ -279,19 +281,20 @@ UPDATE jobs j
 SET lease_until = now() + $4 * interval '1 ms', heartbeat_at = now()
 FROM unnest($1::bigint[], $2::int[]) AS h(id, attempts)
 WHERE j.id = h.id AND j.attempts = h.attempts
-  AND j.lease_owner = $3 AND j.status = 'running'
-RETURNING j.id;
+  AND j.lease_owner = $3 AND j.status = 'running' AND j.lease_until > now()
+RETURNING j.id, j.lease_owner, j.attempts;
 
 -- clean release: gives the interrupted attempt back
 UPDATE jobs
 SET status = 'pending', max_attempts = max_attempts + 1, run_at = now(),
     updated_at = now(), lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
-WHERE id = $1 AND lease_owner = $2 AND attempts = $3 AND status = 'running';
+WHERE id = $1 AND lease_owner = $2 AND attempts = $3
+  AND status = 'running' AND lease_until > now();
 
 -- reaper: $1 batch, $2 cap seconds, $3 base seconds
 WITH e AS (
     SELECT id FROM jobs
-    WHERE status = 'running' AND lease_until < now()
+    WHERE status = 'running' AND lease_until <= now()
     ORDER BY lease_until LIMIT $1
     FOR UPDATE SKIP LOCKED
 )
@@ -301,13 +304,14 @@ SET status       = CASE WHEN attempts >= max_attempts THEN 'dead' ELSE 'pending'
     run_at       = CASE WHEN attempts >= max_attempts THEN run_at
                         ELSE now() + random() * least($2, $3 * power(2, least(attempts, 20)))
                              * interval '1 s' END,
-    last_error   = 'lease expired (owner ' || lease_owner || ')', updated_at = now(),
+    last_error   = 'lease expired; the worker ' || lease_owner || ' stopped responding',
+    updated_at   = now(),
     lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
 FROM e WHERE j.id = e.id
 RETURNING j.id, j.queue, j.type, j.status, j.attempts;
 ```
 
-Any IDs missing from the heartbeat result are lost, and their handlers are cancelled. Several reapers can run at once. The reaper never waits for a row lock, so it cannot deadlock with a multi-row heartbeat.
+A worker tracks jobs by claim, meaning job, owner and attempt, because one process can hold an old and a new claim on the same job. Any claim missing from the heartbeat result is lost, and its handler is cancelled. Several reapers can run at once. The reaper never waits for a row lock, so it cannot deadlock with a multi-row heartbeat.
 
 All statements run under READ COMMITTED. Under REPEATABLE READ a claim can fail with a serialization error instead of skipping a changed row; Phase 3 documents this with an experiment.
 
@@ -374,7 +378,7 @@ Enqueue keys stop duplicate *jobs*. They do not stop one job from *running* twic
 | Main: starts everything, waits for signals | 1 | None |
 | Worker: claim, run, finish | N, default 4 | One each |
 | Heartbeat | 1 | One |
-| Maintenance: reaper, depth sampling, optional retention | 1 | One |
+| Maintenance: reaper, depth sampling | 1 | One |
 | HTTP for metrics and health | Small | None |
 
 A worker process therefore uses **N + 2** connections. The API process uses a fixed pool, default 8. A pool request that waits over 2 seconds returns 503, as does a statement that runs over 5 seconds. PostgreSQL allows 100 connections by default, so the total across processes must stay below that.
@@ -382,10 +386,6 @@ A worker process therefore uses **N + 2** connections. The API process uses a fi
 A `pqxx::connection` is not thread-safe. Workers own theirs outright; only the API shares, through a mutex-guarded pool that lends each connection to one request at a time.
 
 Shared state is small: the read-only registry, the mutex-guarded table of held jobs, atomic cancel flags and the stop flag. Metrics and logging are internally thread-safe.
-
-### Built so far
-
-Phase 2 has the REST API except retry and metrics, and worker threads, the handler registry, polling, guarded complete and fail updates, a fixed 1-second retry delay, reconnection, and a stop that waits for running jobs. Heartbeats, cancellation (`Cancelled`, `cancelled()`, `sleep_for()`), backoff with jitter, the reaper, batches, the shutdown deadline and recovery from an unknown completion belong to Phase 3.
 
 ### Handler interface
 
@@ -412,13 +412,13 @@ One handler object is called from several threads, so its own state must be thre
 
 ### Loop
 
-1. Claim up to `batch` jobs (default 1) for one queue.
-2. Register them with the heartbeat manager.
+1. Claim one job.
+2. Register it with the heartbeat manager.
 3. Run each handler with no transaction open.
 4. Complete, fail or release, then unregister.
 5. If nothing was claimed, wait for the poll interval (500 ms, with ±20% jitter) or for shutdown.
 
-Each thread claims for itself, so a process never holds more than it can run. A batch above 1 suits very short jobs: waiting jobs are heartbeated too, but one slow job delays the rest.
+Each thread claims for itself, so a process never holds more than it can run. Claiming several jobs at once would suit very short jobs. It is left until Phase 5 can show whether it helps.
 
 ### Exceptions
 
@@ -439,7 +439,7 @@ C++ cannot safely kill a thread. A handler that ignores cancellation keeps its s
 
 1. Stop claiming. Heartbeats continue.
 2. Let running jobs finish. After 20 seconds, request cancellation.
-3. Release any job whose handler returned `Cancelled`, and any claimed job that had not started.
+3. Release any job whose handler returns `Cancelled`, and any claimed job that had not started.
 4. At 25 seconds, exit. A job whose handler is still running is **not** released, because releasing it could start a second copy while the first is alive. Its lease expires instead.
 
 A second signal exits at once. Compose needs `stop_grace_period: 30s`, since Docker's default of 10 seconds is shorter than this sequence.
@@ -456,7 +456,7 @@ A second signal exits at once. Compose needs `stop_grace_period: 30s`, since Doc
 
 **Time.** `now()` in SQL decides every lease and schedule. Worker clocks are used only to pace local work.
 
-**Backoff.** `delay = random(0, min(cap, base × 2^attempts))`. The exponent is capped to prevent overflow. The random source is injected so tests can seed it.
+**Backoff.** `delay = random(0, min(cap, base × 2^attempts))`. The random source is injected so tests can seed it. A single wait can be close to zero, which is the price of full jitter; the growing range and the attempt limit are what prevent a hot loop. An expired lease backs off in the same way, so a job that crashes its workers does not come straight back.
 
 **Crash recovery time** is at most about 35 seconds (remaining lease plus one reaper interval), then backoff and polling.
 
@@ -477,25 +477,29 @@ A second signal exits at once. Compose needs `stop_grace_period: 30s`, since Doc
 
 Fencing protects the `jobs` row, not outside systems. For an external effect, pass a stable key such as `job-<id>` to a service that supports one. For an effect in this database, insert a row keyed by job ID in the same transaction as the effect, and skip the work if the row already exists.
 
+### What history is kept
+
+A dead job keeps its last error, number of attempts, and its created, started and completed times. A manual retry leaves the last error in place. Earlier errors are only in the logs, one line per failed attempt; decision 15 explains why.
+
 ## 8. Observability
 
-**Logs** are one JSON object per line: `ts`, `level`, `event`, `worker_id`, `job_id`, `queue`, `type`, `attempt`, `duration_ms`, `error`. Payloads, connection strings and idempotency keys are never logged.
+**Logs** are one JSON object per line: `ts`, `level`, `event`, and, where they apply, `worker_id`, `job_id`, `queue`, `type`, `attempt`, `status` and `error`. Payloads, connection strings and idempotency keys are never logged.
 
 | Metric (prefix `taskforge_`) | Type | Labels |
 |---|---|---|
 | `jobs_enqueued_total` | Counter | `queue`, `result` (created, duplicate) |
 | `jobs_completed_total` | Counter | `queue`, `type` |
-| `job_failures_total` | Counter | `queue`, `type`, `reason` |
-| `job_retries_total` | Counter | `queue`, `type` |
-| `jobs_dead_total` | Counter | `queue`, `type` |
-| `leases_reaped_total` | Counter | `queue` |
-| `stale_writes_total` | Counter | `operation` |
+| `job_failures_total` | Counter | `queue`, `type` |
+| `job_retries_total`, `jobs_dead_total` | Counter | `queue` |
+| `jobs_given_back_total` | Counter | `queue` |
+| `leases_expired_total` | Counter | `queue`, `now` (pending means recovered, or dead) |
+| `results_discarded_total` | Counter | `queue` |
+| `heartbeat_failures_total` | Counter | None |
 | `queue_depth` | Gauge | `queue`, `status` (pending, running, dead) |
 | `oldest_due_job_age_seconds` | Gauge | `queue` |
+| `worker_slots`, `worker_slots_busy`, `worker_slots_overdue` | Gauge | None |
 | `enqueue_to_start_seconds` | Histogram | `queue` |
 | `execution_seconds` | Histogram | `queue`, `type`, `outcome` |
-| `worker_slots`, `worker_slots_busy`, `worker_slots_hung` | Gauge | None |
-| `heartbeat_failures_total` | Counter | None |
 
 - Counters are kept in memory, so a crash loses recent counts. The database is the source of truth.
 - `jobs_enqueued_total` covers API requests only. A library call cannot know whether its caller will commit.
@@ -510,15 +514,15 @@ Settings come from environment variables, are checked once at start, and stop th
 | Variable | Default |
 |---|---|
 | `TASKFORGE_DATABASE_URL` | Required, never logged |
-| `TASKFORGE_HTTP_HOST`, `TASKFORGE_HTTP_PORT` | `127.0.0.1`, `8080` (API) or `9091` (worker) |
+| `TASKFORGE_HTTP_HOST`, `TASKFORGE_HTTP_PORT` | `127.0.0.1`, `8080` |
+| `TASKFORGE_METRICS_PORT` | 9091, used by workers; 0 turns it off |
 | `TASKFORGE_API_POOL_SIZE` | 8 |
-| `TASKFORGE_QUEUE`, `TASKFORGE_WORKERS`, `TASKFORGE_BATCH` | `default`, 4, 1 |
+| `TASKFORGE_QUEUE`, `TASKFORGE_WORKERS` | `default`, 4 |
 | `TASKFORGE_POLL_MS` | 500 |
 | `TASKFORGE_LEASE_MS`, `TASKFORGE_HEARTBEAT_MS`, `TASKFORGE_REAP_MS` | 30000, 10000, 5000 |
 | `TASKFORGE_MAX_RUNTIME_MS` | 900000 |
 | `TASKFORGE_BACKOFF_BASE_MS`, `TASKFORGE_BACKOFF_CAP_MS` | 1000, 300000 |
 | `TASKFORGE_SHUTDOWN_MS` | 25000 |
-| `TASKFORGE_RETENTION_DAYS` | 0 (off) |
 | `TASKFORGE_LOG_LEVEL` | `info` |
 
 The heartbeat must be at most a third of the lease. A worker process serves one queue; run more processes for more queues.

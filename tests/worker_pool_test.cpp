@@ -3,12 +3,12 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
-#include <functional>
 #include <future>
 #include <stdexcept>
 #include <string>
 #include <thread>
 
+#include "support/eventually.h"
 #include "support/test_database.h"
 #include "taskforge/client.h"
 #include "taskforge/job_repository.h"
@@ -25,17 +25,7 @@ using taskforge::JobStatus;
 using taskforge::Result;
 using taskforge::WorkerOptions;
 using taskforge::WorkerPool;
-
-bool eventually(const std::function<bool()>& condition) {
-    const auto deadline = std::chrono::steady_clock::now() + 20s;
-    while (std::chrono::steady_clock::now() < deadline) {
-        if (condition()) {
-            return true;
-        }
-        std::this_thread::sleep_for(5ms);
-    }
-    return condition();
-}
+using taskforge::testing::eventually;
 
 HandlerRegistry with_handler(Handler handler) {
     HandlerRegistry registry;
@@ -47,7 +37,7 @@ class WorkerPoolTest : public taskforge::testing::DatabaseTest {
 protected:
     WorkerOptions options(int workers) const {
         return {.database_url = connection_string(), .workers = workers,
-                .poll_interval = 20ms, .retry_delay = 0ms};
+                .poll_interval = 20ms, .backoff = {.base = 0ms}};
     }
 
     std::int64_t add_job(const std::string& type = "test", int max_attempts = 5) const {
@@ -149,6 +139,26 @@ TEST_F(WorkerPoolTest, JobDiesWhenAttemptsRunOut) {
     EXPECT_EQ(find(id).last_error, "always fails");
 }
 
+TEST_F(WorkerPoolTest, RetryWaitsForBackoff) {
+    const auto id = add_job();
+    auto slow = options(1);
+    slow.backoff = {.base = 1h, .cap = 1h};
+    std::atomic<int> runs{0};
+    WorkerPool pool(slow, with_handler([&](JobContext&) -> Result {
+        ++runs;
+        return taskforge::Retry{"service is down"};
+    }));
+    pool.start();
+
+    EXPECT_TRUE(eventually([&] { return find(id).last_error.has_value(); }));
+    pool.stop();
+    const auto job = find(id);
+    EXPECT_EQ(job.status, JobStatus::Pending);
+    EXPECT_LE(job.run_at - job.updated_at, 1h);
+    EXPECT_GT(job.run_at, job.updated_at);  // a wait of exactly zero is a one in 3.6 million chance
+    EXPECT_EQ(runs, 1);
+}
+
 TEST_F(WorkerPoolTest, PermanentFailureIsNotRetried) {
     const auto id = add_job();
     WorkerPool pool(options(1), with_handler([](JobContext&) -> Result {
@@ -201,18 +211,20 @@ TEST_F(WorkerPoolTest, HoldsNoTransactionWhileHandlerRuns) {
     // Name the worker's connection, to tell it from the ones this test opens.
     auto named = options(1);
     named.database_url += " application_name=worker_under_test";
-    std::atomic<int> idle_connections{-1};
+    std::atomic<bool> none_open{false};
     WorkerPool pool(named, with_handler([&](JobContext&) -> Result {
-        // "idle", as opposed to "idle in transaction".
-        idle_connections = query("SELECT count(*) FROM pg_stat_activity WHERE datname = "
-                                 "current_database() AND state = 'idle' "
-                                 "AND application_name = 'worker_under_test'");
+        // The reaper may have a transaction open for a moment, so look again.
+        none_open = eventually([&] {
+            return query("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                         "AND state LIKE 'idle in transaction%' "
+                         "AND application_name = 'worker_under_test'") == 0;
+        });
         return taskforge::Success{};
     }));
     pool.start();
 
     EXPECT_TRUE(reaches(id, JobStatus::Done));
-    EXPECT_EQ(idle_connections, 1);
+    EXPECT_TRUE(none_open);
 }
 
 TEST_F(WorkerPoolTest, StopWaitsForRunningJobAndClaimsNoMore) {
@@ -231,6 +243,78 @@ TEST_F(WorkerPoolTest, StopWaitsForRunningJobAndClaimsNoMore) {
 
     EXPECT_EQ(find(first).status, JobStatus::Done);
     EXPECT_EQ(find(second).status, JobStatus::Pending);
+}
+
+TEST_F(WorkerPoolTest, ShutdownGivesBackJobThatCooperates) {
+    const auto id = add_job("test", 1);  // its only attempt
+    std::promise<void> started;
+    WorkerPool pool(options(1), with_handler([&](JobContext& context) -> Result {
+        started.set_value();
+        return context.sleep_for(1h) ? Result{taskforge::Success{}} : Result{taskforge::Cancelled{}};
+    }));
+    pool.start();
+    started.get_future().wait();
+
+    EXPECT_TRUE(pool.stop(500ms));
+
+    const Job job = find(id);
+    EXPECT_EQ(job.status, JobStatus::Pending) << "a shutdown must not kill a job";
+    EXPECT_EQ(job.attempts, 1);
+    EXPECT_EQ(job.max_attempts, 2);
+
+    WorkerPool next(options(1), with_handler([](JobContext&) -> Result { return taskforge::Success{}; }));
+    next.start();
+    EXPECT_TRUE(reaches(id, JobStatus::Done));
+}
+
+TEST_F(WorkerPoolTest, ShutdownDoesNotWaitForeverOrAbandonJob) {
+    const auto id = add_job();
+    std::promise<void> started;
+    std::promise<void> let_go;
+    auto released = let_go.get_future().share();
+    auto short_lease = options(1);
+    short_lease.lease = 600ms;
+    short_lease.heartbeat = 100ms;
+    WorkerPool stuck(short_lease, with_handler([&](JobContext&) -> Result {
+        started.set_value();
+        released.wait();  // ignores cancellation
+        return taskforge::Success{};
+    }));
+    stuck.start();
+    started.get_future().wait();
+
+    const auto before = std::chrono::steady_clock::now();
+    EXPECT_FALSE(stuck.stop(200ms));
+    EXPECT_LT(std::chrono::steady_clock::now() - before, 5s);
+    EXPECT_EQ(find(id).status, JobStatus::Running) << "still running here, so not handed back";
+
+    auto quick_reaper = options(1);
+    quick_reaper.reap_interval = 50ms;
+    WorkerPool other(quick_reaper, with_handler([](JobContext&) -> Result { return taskforge::Success{}; }));
+    other.start();
+    EXPECT_TRUE(reaches(id, JobStatus::Done));
+    EXPECT_EQ(find(id).attempts, 2);
+    other.stop();
+
+    let_go.set_value();  // The late result must change nothing.
+    EXPECT_TRUE(stuck.stop());
+    EXPECT_EQ(find(id).attempts, 2);
+}
+
+TEST_F(WorkerPoolTest, JobThatRunsTooLongIsRetriedElsewhere) {
+    const auto id = add_job();
+    auto limited = options(1);
+    limited.max_runtime = 200ms;
+    WorkerPool pool(limited, with_handler([](JobContext& context) -> Result {
+        if (context.job().attempts == 1 && !context.sleep_for(1h)) {
+            return taskforge::Cancelled{};
+        }
+        return taskforge::Success{};
+    }));
+    pool.start();
+
+    EXPECT_TRUE(reaches(id, JobStatus::Done));
+    EXPECT_EQ(find(id).last_error, "exceeded the maximum runtime");
 }
 
 TEST_F(WorkerPoolTest, StopDoesNotWaitForPollInterval) {
@@ -270,7 +354,8 @@ TEST_F(WorkerPoolTest, ReconnectsAfterLosingConnections) {
         return taskforge::Success{};
     }));
     pool.start();
-    EXPECT_EQ(query("SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity "
+    // At least the two workers; maintenance connects in the background.
+    EXPECT_GE(query("SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity "
                     "WHERE datname = current_database() AND pid <> pg_backend_pid()"), 2);
 
     EXPECT_TRUE(reaches(add_job(), JobStatus::Done));

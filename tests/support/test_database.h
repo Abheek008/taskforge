@@ -20,7 +20,14 @@ public:
 
     const std::string& connection_string() const { return connection_string_; }
 
+    // Ends every session and refuses new ones, as if the server were down, but
+    // for this database only.
+    void begin_outage();
+    void end_outage();
+
 private:
+    void administer(const std::string& sql);
+
     pqxx::connection admin_;
     std::string name_;
     std::string connection_string_;
@@ -33,6 +40,7 @@ protected:
     void SetUp() override;
     pqxx::connection connect() const;
     const std::string& connection_string() const { return database_->connection_string(); }
+    TestDatabase& database() const { return *database_; }
 
 private:
     std::unique_ptr<TestDatabase> database_;

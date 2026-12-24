@@ -1,0 +1,86 @@
+# TaskForge testing
+
+Status: approved design. The README lists what is implemented so far.
+
+The SQL is the product, so database behaviour is tested against real PostgreSQL 16, never a mock.
+
+## Rules
+
+- **Isolation.** Each test process creates its own database named `taskforge_test_<random>`, migrates it and drops it. The fixture refuses to touch any other name, so tests can run in parallel and cannot damage real data.
+- **No silent skips.** Without `TASKFORGE_TEST_DB`, database tests skip locally. In CI, `TASKFORGE_REQUIRE_DB=1` turns that skip into a failure.
+- **No sleeping for time.** Tests move `lease_until` or `run_at` into the past with SQL. Only the worker tests use real timers, with short leases.
+- **Races are staged.** Two connections and a barrier force the order that matters. Randomized tests print their seed.
+
+## Unit tests
+
+| Area | Checks |
+|---|---|
+| Backoff | Always within `[0, min(cap, base × 2^n)]`; no overflow at high attempts; repeatable with a seed |
+| Validation | Every field limit; invalid jobs run no SQL |
+| Registry | Known, unknown and duplicate types |
+| Configuration | Defaults, bad values, heartbeat too long for the lease |
+| API parsing | Bad JSON, unknown fields, error format |
+
+## Database tests
+
+| Area | Test | Expected |
+|---|---|---|
+| Schema | Insert impossible rows | Each constraint rejects its case |
+| Migration | Run twice, and twice at once | Applied once |
+| Transactional enqueue | Roll back the business transaction | No order and no job |
+| Transactional enqueue | Commit it | Both exist |
+| Concurrent claim | 8 threads, 10,000 jobs, long lease | Every job claimed once, none left |
+| Claim order | Mixed priorities and times, one worker | Priority, then due time; future jobs untouched |
+| Locked row | Hold a lock on the first job, claim from another connection | Returns the next job without waiting |
+| State transitions | Try every operation from every state | Only transitions in DESIGN.md change a row |
+| Idempotency | 32 threads, one key | One row; one `created = true`; all get the same ID |
+| Idempotency | First transaction rolls back while the second waits | Second creates the job |
+| Idempotency | Same key in two queues | Two jobs |
+| Lease expiry | Expire a lease, run the reaper | Pending with an error, or dead on the last attempt |
+| Lease expiry | Heartbeat first, then reap | Job stays with its owner |
+| Reaper | Two at once | Each expired job handled once |
+| Fencing | A claims, lease expires, B claims, A completes | A changes 0 rows; B succeeds |
+| Fencing | As above, with A failing or heartbeating | 0 rows |
+| **Fencing after manual retry** | Same worker claims before and after the retry; the old completion arrives | 0 rows |
+| Isolation | Claim under READ COMMITTED and REPEATABLE READ | Difference documented |
+
+## Worker tests
+
+| Area | Test | Expected |
+|---|---|---|
+| Heartbeat | Job runs for three lease periods | Runs once, completes |
+| Retry | Handler fails twice, then succeeds | Done on attempt 3 |
+| Exhaustion | Handler always fails | Dead at `max_attempts` with its error |
+| Exceptions | Throw a standard and a non-standard exception | Worker survives, job retries |
+| Crash | `SIGKILL` a real worker process mid-job | Another worker finishes the job |
+| Hung handler | Ignore cancellation past the maximum runtime | Job recovered elsewhere, slot reported hung |
+| Lost completion reply | Cut the connection during commit | No false "lost ownership" report |
+| Graceful shutdown | `SIGTERM` with a short job running | Finishes, exits 0, nothing new claimed |
+| Graceful shutdown | Cooperative long job | Released to pending, attempt given back |
+| Graceful shutdown | Uncooperative job | Process exits on time; lease expiry recovers the job |
+
+Crash and signal tests start real processes. Killing a thread would not test the same failure.
+
+## Idempotent effects
+
+The test handler inserts into `job_effects`, whose primary key is the job ID. After a forced rerun there must be **two executions and one effect**. A second handler without that protection shows the duplicate, which proves the test can detect one.
+
+## Chaos (Phase 5)
+
+Enqueue under load while killing workers and restarting PostgreSQL at random. The client records every ID the server acknowledged. Afterwards:
+
+1. Every acknowledged job exists. This is the "zero lost" check.
+2. After draining, every job is done or dead.
+3. No job has more than one effect.
+4. Duplicate executions are counted and reported, not hidden.
+
+## CI
+
+| Job | Runs |
+|---|---|
+| Linux, GCC 13 | Full suite with PostgreSQL 16 |
+| Linux, Clang, address and undefined-behaviour sanitizers | Full suite |
+| Linux, Clang, thread sanitizer | Concurrency and worker tests |
+| macOS | Build and unit tests |
+
+Jobs run in parallel, and CTest runs test processes in parallel within each. The build and concurrency jobs arrive in Phase 2; formatting and static analysis are added in Phase 6. libpq and libpqxx may need narrow thread-sanitizer suppressions; each one must be explained.

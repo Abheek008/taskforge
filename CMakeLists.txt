@@ -10,10 +10,31 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(TASKFORGE_WARNINGS_AS_ERRORS "Treat warnings in TaskForge code as errors" OFF)
+set(TASKFORGE_SANITIZERS "" CACHE STRING "Sanitizers to enable, for example address,undefined or thread")
+
+# Set before the dependencies so that libraries built from source are covered too.
+if(TASKFORGE_SANITIZERS)
+    add_compile_options(-fsanitize=${TASKFORGE_SANITIZERS} -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=${TASKFORGE_SANITIZERS})
+endif()
+
 include(CTest)
+include(cmake/Dependencies.cmake)
+
+# Warning flags for our own targets only, not for third-party code.
+add_library(taskforge_warnings INTERFACE)
+target_compile_options(taskforge_warnings
+    INTERFACE
+        -Wall
+        -Wextra
+        -Wpedantic
+        $<$<BOOL:${TASKFORGE_WARNINGS_AS_ERRORS}>:-Werror>
+)
 
 add_library(taskforge_core
     src/job.cpp
+    src/job_repository.cpp
 )
 
 target_include_directories(taskforge_core
@@ -21,11 +42,11 @@ target_include_directories(taskforge_core
         ${PROJECT_SOURCE_DIR}/include
 )
 
-target_compile_options(taskforge_core
+target_link_libraries(taskforge_core
+    PUBLIC
+        libpqxx::pqxx
     PRIVATE
-        -Wall
-        -Wextra
-        -Wpedantic
+        taskforge_warnings
 )
 
 add_executable(taskforge
@@ -35,30 +56,29 @@ add_executable(taskforge
 target_link_libraries(taskforge
     PRIVATE
         taskforge_core
+        taskforge_warnings
 )
 
 if(BUILD_TESTING)
-    include(FetchContent)
-
-    FetchContent_Declare(
-        googletest
-        URL https://github.com/google/googletest/archive/refs/tags/v1.16.0.zip
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-    )
-
-    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
-    FetchContent_MakeAvailable(googletest)
-
     add_executable(taskforge_tests
+        tests/dependencies_test.cpp
         tests/job_test.cpp
+        tests/job_repository_test.cpp
     )
 
     target_link_libraries(taskforge_tests
         PRIVATE
             taskforge_core
+            taskforge_warnings
             GTest::gtest_main
+            httplib::httplib
+            nlohmann_json::nlohmann_json
+            spdlog::spdlog
     )
 
     include(GoogleTest)
-    gtest_discover_tests(taskforge_tests)
+    gtest_discover_tests(taskforge_tests
+        PROPERTIES
+            TIMEOUT 60
+    )
 endif()

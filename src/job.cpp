@@ -18,6 +18,7 @@ constexpr std::array<std::pair<JobStatus, std::string_view>, 4> status_names{{
 constexpr int max_priority = 1000;
 constexpr int max_attempt_limit = 100;
 constexpr std::chrono::milliseconds max_delay = std::chrono::days{30};
+constexpr int max_payload_depth = 64;
 
 bool is_utf8(const std::string& text) {
     try {
@@ -50,6 +51,17 @@ void check_text(const std::string& field, const std::string& text, std::size_t m
     }
 }
 
+// Writing JSON as text recurses once per level, so very deep nesting would
+// overflow the stack. This stops at the limit, so it is safe on any input.
+bool deeper_than(const nlohmann::json& value, int levels) {
+    if (!value.is_structured()) {
+        return false;
+    }
+    return levels == 0 || std::any_of(value.begin(), value.end(), [levels](const auto& child) {
+        return deeper_than(child, levels - 1);
+    });
+}
+
 // JSON allows \u0000 in strings, but PostgreSQL's jsonb does not.
 bool contains_nul(const nlohmann::json& value) {
     if (value.is_string()) {
@@ -66,6 +78,9 @@ bool contains_nul(const nlohmann::json& value) {
 void check_payload(const nlohmann::json& payload) {
     if (!payload.is_object()) {
         throw InvalidJob("payload", "must be a JSON object");
+    }
+    if (deeper_than(payload, max_payload_depth)) {
+        throw InvalidJob("payload", "must not be nested more than 64 levels deep");
     }
     try {
         static_cast<void>(payload.dump());
@@ -114,8 +129,12 @@ bool can_transition(JobStatus from, JobStatus to) {
 InvalidJob::InvalidJob(std::string field, const std::string& problem)
     : std::invalid_argument(field + " " + problem), field_(std::move(field)) {}
 
+void validate_queue(const std::string& queue) {
+    check_text("queue", queue, 128);
+}
+
 void validate(const NewJob& job) {
-    check_text("queue", job.queue, 128);
+    validate_queue(job.queue);
     check_text("type", job.type, 128);
     if (job.idempotency_key) {
         check_text("idempotency_key", *job.idempotency_key, 255);

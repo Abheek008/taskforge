@@ -1,5 +1,7 @@
 # TaskForge
 
+[![CI](https://github.com/Abheek008/taskforge/actions/workflows/ci.yml/badge.svg)](https://github.com/Abheek008/taskforge/actions/workflows/ci.yml)
+
 A durable background job queue built with C++20 and PostgreSQL. A job can be added in the same database transaction as the business change that needs it, so both are saved or neither is.
 
 **Status: early development.** This is not ready to use.
@@ -11,8 +13,8 @@ A durable background job queue built with C++20 and PostgreSQL. A job can be add
 | Job model and transactional enqueue | Done |
 | Concurrent job claiming | Done |
 | Worker pool, handlers, fixed-delay retries | Done |
-| REST API | Planned |
-| Heartbeats, backoff, crash recovery, metrics | Planned |
+| REST API: enqueue, status, list, health | Done |
+| Heartbeats, backoff, crash recovery, dead-job retry, metrics | Planned |
 
 ## Enqueue a job
 
@@ -60,7 +62,7 @@ macOS:
 brew install cmake ninja libpqxx
 ```
 
-Ubuntu or Debian (not tested yet):
+Ubuntu 24.04 or Debian 13:
 
 ```bash
 sudo apt install build-essential cmake ninja-build libpq-dev
@@ -126,6 +128,36 @@ To run a worker until you press Ctrl-C:
 | `TASKFORGE_WORKERS` | 4 | Threads, 1 to 64, each with one connection |
 | `TASKFORGE_POLL_MS` | 500 | Wait between checks when the queue is empty |
 | `TASKFORGE_LEASE_MS` | 30000 | Lease recorded on each claim |
+
+### Use the REST API
+
+Start the API and a worker in two terminals:
+
+```bash
+./build/debug/taskforge api
+```
+
+```bash
+./build/debug/taskforge worker
+```
+
+Then queue a job, and look it up with the ID you get back:
+
+```bash
+curl -i http://127.0.0.1:8080/v1/jobs -H 'Content-Type: application/json' -d '{"type": "email_notification", "payload": {"to": "asha@example.com", "subject": "Hello"}, "idempotency_key": "hello-asha"}'
+```
+
+```bash
+curl http://127.0.0.1:8080/v1/jobs/1
+```
+
+The API has no authentication, so it listens on `127.0.0.1` by default. A job posted here is saved in its own transaction; to save a job together with your own data, use the C++ library. See [the API reference](docs/API.md).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `TASKFORGE_HTTP_HOST` | `127.0.0.1` | Address to listen on |
+| `TASKFORGE_HTTP_PORT` | 8080 | Port |
+| `TASKFORGE_API_POOL_SIZE` | 8 | Database connections, 1 to 64 |
 
 ### Test
 

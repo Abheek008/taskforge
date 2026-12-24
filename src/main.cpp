@@ -9,6 +9,9 @@
 
 #include "email_notification/email_handler.h"
 #include "taskforge/config.h"
+#include "taskforge/connection_pool.h"
+#include "taskforge/http_api.h"
+#include "taskforge/job_service.h"
 #include "taskforge/migrate.h"
 #include "taskforge/worker.h"
 
@@ -19,6 +22,7 @@ constexpr std::string_view usage =
     "\n"
     "Commands:\n"
     "  migrate   Create or update the database schema\n"
+    "  api       Serve the REST API until interrupted\n"
     "  worker    Run jobs with the demo handlers until interrupted\n"
     "\n"
     "Set TASKFORGE_DATABASE_URL to a PostgreSQL connection string.\n";
@@ -68,6 +72,21 @@ private:
     sigset_t signals_{};
 };
 
+int run_api() {
+    StopSignals stop_signals;
+    const taskforge::Config config = taskforge::load_config();
+
+    taskforge::ConnectionPool pool({.database_url = config.database_url, .size = config.api_pool_size});
+    taskforge::JobService service(pool);
+    // A few more threads than connections, so that /healthz still answers when
+    // every connection is busy.
+    taskforge::HttpApi api(service, config.api_pool_size + 4);
+    api.start(config.http_host, config.http_port);
+    stop_signals.wait();
+    api.stop();
+    return 0;
+}
+
 int run_worker() {
     StopSignals stop_signals;
     const taskforge::Config config = taskforge::load_config();
@@ -101,6 +120,9 @@ int main(int argc, char* argv[]) {
     try {
         if (command == "migrate") {
             return run_migrate();
+        }
+        if (command == "api") {
+            return run_api();
         }
         if (command == "worker") {
             return run_worker();

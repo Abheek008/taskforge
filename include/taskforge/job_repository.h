@@ -14,15 +14,22 @@ namespace taskforge {
 
 struct ClaimRequest {
     std::string queue{"default"};
-    std::string worker_id;  // becomes lease_owner
+    std::string worker_id{};  // becomes lease_owner
     int limit{1};
     std::chrono::milliseconds lease{std::chrono::seconds{30}};
 };
 
 struct Failure {
-    std::string error;
+    std::string error{};
     bool permanent{false};  // true: do not try again
     std::chrono::milliseconds retry_delay{0};
+};
+
+struct JobFilter {
+    std::optional<std::string> queue{};
+    std::optional<JobStatus> status{};
+    std::optional<std::int64_t> before_id{};  // only jobs with a smaller ID
+    int limit{50};
 };
 
 // The SQL for the jobs table, one statement per function. It runs in a
@@ -36,6 +43,9 @@ public:
     std::optional<std::int64_t> insert(const NewJob& job);
 
     std::optional<Job> find(std::int64_t id);
+
+    // Newest first. Payloads can be large, so they are left empty.
+    std::vector<Job> list(const JobFilter& filter);
 
     std::optional<std::int64_t> find_id_by_key(const std::string& queue,
                                                const std::string& idempotency_key);

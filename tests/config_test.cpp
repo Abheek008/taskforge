@@ -41,6 +41,9 @@ TEST(ConfigTest, HasWorkerDefaults) {
     EXPECT_EQ(config.workers, 4);
     EXPECT_EQ(config.poll_interval, std::chrono::milliseconds{500});
     EXPECT_EQ(config.lease, std::chrono::seconds{30});
+    EXPECT_EQ(config.http_host, "127.0.0.1");
+    EXPECT_EQ(config.http_port, 8080);
+    EXPECT_EQ(config.api_pool_size, 8);
 }
 
 TEST(ConfigTest, ReadsWorkerSettings) {
@@ -57,6 +60,8 @@ TEST(ConfigTest, RejectsBadNumbers) {
         EXPECT_THROW(load_with({{"TASKFORGE_WORKERS", bad}}), taskforge::ConfigError) << bad;
     }
     EXPECT_THROW(load_with({{"TASKFORGE_QUEUE", ""}}), taskforge::ConfigError);
+    EXPECT_THROW(load_with({{"TASKFORGE_HTTP_PORT", "65536"}}), taskforge::ConfigError);
+    EXPECT_THROW(load_with({{"TASKFORGE_HTTP_HOST", ""}}), taskforge::ConfigError);
 }
 
 }  // namespace

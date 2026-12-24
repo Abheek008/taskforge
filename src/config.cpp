@@ -52,6 +52,14 @@ Config load_config(const SettingLookup& lookup) {
         read_integer(lookup, "TASKFORGE_POLL_MS", 500, 10, 60'000)};
     config.lease = std::chrono::milliseconds{
         read_integer(lookup, "TASKFORGE_LEASE_MS", 30'000, 1'000, 3'600'000)};
+    if (const auto host = lookup("TASKFORGE_HTTP_HOST")) {
+        if (host->empty()) {
+            throw ConfigError("TASKFORGE_HTTP_HOST must not be empty");
+        }
+        config.http_host = *host;
+    }
+    config.http_port = read_integer(lookup, "TASKFORGE_HTTP_PORT", config.http_port, 1, 65'535);
+    config.api_pool_size = read_integer(lookup, "TASKFORGE_API_POOL_SIZE", config.api_pool_size, 1, 64);
     return config;
 }
 

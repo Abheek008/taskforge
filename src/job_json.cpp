@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <limits>
 #include <optional>
+#include <utility>
 
 namespace taskforge {
 namespace {
@@ -83,19 +84,19 @@ nlohmann::json job_to_json(const Job& job) {
     };
 }
 
-NewJob new_job_from_json(const nlohmann::json& body) {
+NewJob new_job_from_json(nlohmann::json body) {
     if (!body.is_object()) {
         throw InvalidJob("body", "must be a JSON object");
     }
 
     NewJob job;
-    for (const auto& [field, value] : body.items()) {
+    for (auto& [field, value] : body.items()) {
         if (field == "queue") {
             job.queue = read_string(field, value);
         } else if (field == "type") {
             job.type = read_string(field, value);
         } else if (field == "payload") {
-            job.payload = value;
+            job.payload = std::move(value);
         } else if (field == "priority") {
             job.priority = read_integer<int>(field, value);
         } else if (field == "max_attempts") {

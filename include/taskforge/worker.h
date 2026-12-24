@@ -14,7 +14,7 @@
 namespace taskforge {
 
 struct WorkerOptions {
-    std::string database_url;
+    std::string database_url{};
     std::string queue{"default"};
     int workers{4};
     std::chrono::milliseconds poll_interval{500};

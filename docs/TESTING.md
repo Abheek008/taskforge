@@ -82,6 +82,6 @@ Enqueue under load while killing workers and restarting PostgreSQL at random. Th
 | Linux, GCC 13 | Full suite with PostgreSQL 16 |
 | Linux, Clang, address and undefined-behaviour sanitizers | Full suite |
 | Linux, Clang, thread sanitizer | Concurrency and worker tests |
-| macOS | Build and unit tests |
+| macOS | Build and unit tests; no PostgreSQL there, so database tests are skipped |
 
-Jobs run in parallel, and CTest runs test processes in parallel within each. The build and concurrency jobs arrive in Phase 2; formatting and static analysis are added in Phase 6. libpq and libpqxx may need narrow thread-sanitizer suppressions; each one must be explained.
+Jobs run in parallel, and CTest runs test processes in parallel within each. Formatting and static analysis are added in Phase 6. libpq and libpqxx may need narrow thread-sanitizer suppressions; each one must be explained.

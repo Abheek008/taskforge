@@ -1,0 +1,53 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+#include "taskforge/client.h"
+#include "taskforge/connection_pool.h"
+#include "taskforge/job.h"
+#include "taskforge/job_repository.h"
+
+namespace taskforge {
+
+// The database could not do the work. Nothing was written.
+class Unavailable : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+// The connection was lost during commit, so the change may or may not exist.
+class OutcomeUnknown : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+// Job operations that each run in a transaction of their own, for callers that
+// have none, such as the REST API. To enqueue as part of your own transaction,
+// use enqueue(tx, job) in client.h.
+//
+// Thread-safe. Every function except ready() can throw Unavailable.
+class JobService {
+public:
+    explicit JobService(ConnectionPool& pool) : pool_(pool) {}
+
+    // Also throws InvalidJob or OutcomeUnknown.
+    EnqueueResult enqueue(const NewJob& job);
+
+    std::optional<Job> find(std::int64_t id);
+
+    std::vector<Job> list(const JobFilter& filter);
+
+    // True if the database answers.
+    bool ready();
+
+private:
+    template <typename Work>
+    auto run(Work work);
+
+    ConnectionPool& pool_;
+};
+
+}  // namespace taskforge

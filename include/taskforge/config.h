@@ -15,13 +15,18 @@ public:
 
 struct Config {
     // libpq connection string. It may contain a password, so never log it.
-    std::string database_url;
+    std::string database_url{};
 
     // Used by `taskforge worker`.
     std::string queue{"default"};
     int workers{4};
     std::chrono::milliseconds poll_interval{500};
     std::chrono::milliseconds lease{std::chrono::seconds{30}};
+
+    // Used by `taskforge api`. It has no authentication, so keep it local.
+    std::string http_host{"127.0.0.1"};
+    int http_port{8080};
+    int api_pool_size{8};
 };
 
 // Returns a setting's value, or nothing if it is not set.

@@ -7,7 +7,7 @@ A durable background job queue built with C++20 and PostgreSQL. A job can be add
 | Feature | Status |
 |---|---|
 | Build, pinned dependencies, local PostgreSQL | Done |
-| Migrations and final schema | Next |
+| Schema, migrations, test databases | Done |
 | Transactional enqueue, claiming, workers, REST API | Planned |
 | Heartbeats, retries with backoff, crash recovery, metrics | Planned |
 
@@ -43,7 +43,7 @@ docker compose --env-file .env -f deploy/docker-compose.yml up -d --wait
 
 PostgreSQL listens on `127.0.0.1:54329` only.
 
-### Build and test
+### Build
 
 ```bash
 cmake --preset debug
@@ -53,11 +53,27 @@ cmake --preset debug
 cmake --build --preset debug
 ```
 
+### Create the schema
+
+Load the settings from `.env` into your shell, then migrate:
+
+```bash
+set -a; source .env; set +a
+```
+
+```bash
+./build/debug/taskforge migrate
+```
+
+This is safe to repeat: it applies only what is missing. If the database already has a `jobs` table that TaskForge did not create, it stops and changes nothing.
+
+### Test
+
 ```bash
 ctest --preset debug
 ```
 
-Database tests are **skipped** unless `TASKFORGE_TEST_DB` holds a libpq connection string for a disposable database that already has the schema. The next milestone creates and removes that database automatically.
+Each database test creates its own database on the server named by `TASKFORGE_TEST_DB` and drops it afterwards. It never touches your development data. Without that setting, database tests are skipped; `TASKFORGE_REQUIRE_DB=1` makes them fail instead. A test that is killed can leave a `taskforge_test_...` database behind, which is safe to drop.
 
 | Preset | Use |
 |---|---|
@@ -65,6 +81,10 @@ Database tests are **skipped** unless `TASKFORGE_TEST_DB` holds a libpq connecti
 | `asan` | Memory errors and undefined behaviour |
 | `tsan` | Data races |
 | `release` | Benchmarks: optimised, with debug symbols |
+
+### Changing the schema
+
+Add the next numbered file to `migrations/`, such as `003_add_something.sql`, and rebuild. Never edit a migration that has been applied; `migrate` detects that and refuses to run.
 
 ### If CMake cannot find PostgreSQL
 

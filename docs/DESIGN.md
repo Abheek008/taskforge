@@ -531,7 +531,7 @@ src/                enqueue.cpp  job_repository.cpp  job_service.cpp  worker_poo
 migrations/         001_create_jobs.sql  002_indexes.sql
 ```
 
-`taskforge migrate` applies files in order, each in a transaction, records them in `schema_migrations`, and takes an advisory lock so two runs cannot overlap.
+`taskforge migrate` applies migrations in order, each in its own transaction together with its `schema_migrations` record. An advisory lock stops two runs from overlapping. The SQL is compiled into the binary. A stored checksum detects applied migrations that were edited later, and a database newer than the program is refused.
 
 The existing `JobRepository` changes: it currently opens and commits its own transaction, which makes transactional enqueue impossible.
 

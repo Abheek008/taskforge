@@ -65,3 +65,36 @@ _Write the answers, and anything that surprised you, in your own words._
 ### My notes
 
 _Write the answers, and anything that surprised you, in your own words._
+
+## Phase 2, milestone 3: job model and transactional enqueue
+
+### What changed
+
+- `Job` is a full table row; `NewJob` is only what a caller may choose.
+- `enqueue(tx, job)` adds a job inside the caller's transaction.
+- `JobRepository` no longer opens a connection or commits.
+
+### The bug in the first draft
+
+The old `JobRepository::enqueue` opened and committed its own transaction. A crash between saving an order and saving its job would lose the job. This is the **dual-write problem**, and it is the reason TaskForge exists.
+
+### Concepts
+
+- **Transaction ownership.** Whoever begins a transaction ends it. `enqueue` takes a `transaction_base&`, which does have a `commit()`, so the compiler cannot enforce the rule. The rollback tests do.
+- **Validate before SQL.** Any SQL error aborts a PostgreSQL transaction. Rejecting a bad job in C++ first leaves the caller's transaction usable.
+- **Waiting on a unique index.** Inserting a key that another open transaction has used must wait, because PostgreSQL cannot yet know whether that row will exist.
+- **Why two statements.** After waiting, `ON CONFLICT DO NOTHING` returns no row. Under READ COMMITTED a second statement gets a new snapshot, so it can see the job that was just committed.
+- **REPEATABLE READ.** One snapshot lasts the whole transaction, so the same case raises a serialization error, and the caller must retry everything.
+- **Silent narrowing.** Reading 4294967301 into a 32-bit `int` gives 5. The JSON code checks the range first.
+- **Testing the tests.** Making `enqueue` commit by itself made four tests fail. A test that cannot fail proves nothing.
+
+### Questions
+
+1. Draw the timeline of a crash that loses a job without transactional enqueue.
+2. Why can `POST /v1/jobs` never be atomic with a change in the caller's database?
+3. What happens to a second caller if the first rolls back? If it commits?
+4. Does an idempotency key stop a job from *running* twice?
+
+### My notes
+
+_Write the answers, and anything that surprised you, in your own words._

@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: taskforge-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Copy .env.example to .env and pass --env-file .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Copy .env.example to .env and pass --env-file .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and pass --env-file .env}
+    ports:
+      # Loopback only: the database must not be reachable from the network.
+      - "127.0.0.1:${POSTGRES_PORT:-54329}:5432"
+    volumes:
+      - taskforge_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  taskforge_postgres_data:

@@ -11,8 +11,9 @@ namespace {
 
 // Times are read as whole microseconds since 1970, which avoids parsing text
 // that depends on the session's time zone and date style.
-const std::string job_columns = R"(
-           id, queue, type, payload::text AS payload, status, priority, attempts, max_attempts,
+std::string columns_with_payload(const std::string& payload) {
+    return "id, queue, type, " + payload + " AS payload, " + R"(
+           status, priority, attempts, max_attempts,
            lease_owner, idempotency_key, last_error,
            (extract(epoch FROM run_at)       * 1000000)::bigint AS run_at,
            (extract(epoch FROM lease_until)  * 1000000)::bigint AS lease_until,
@@ -22,6 +23,9 @@ const std::string job_columns = R"(
            (extract(epoch FROM started_at)   * 1000000)::bigint AS started_at,
            (extract(epoch FROM completed_at) * 1000000)::bigint AS completed_at
 )";
+}
+
+const std::string job_columns = columns_with_payload("payload::text");
 
 // The CTE picks and locks the rows; the UPDATE changes exactly those. SKIP
 // LOCKED makes concurrent claimers move on to different rows. claimed_id is
@@ -85,6 +89,15 @@ Job read_job(const pqxx::row& row) {
     return job;
 }
 
+std::vector<Job> read_jobs(const pqxx::result& rows) {
+    std::vector<Job> jobs;
+    jobs.reserve(static_cast<std::size_t>(rows.size()));
+    for (const auto& row : rows) {
+        jobs.push_back(read_job(pqxx::row(row)));
+    }
+    return jobs;
+}
+
 // Error text comes from anywhere, so it may hold bytes that PostgreSQL refuses.
 // Rejecting it would leave the job stuck in running, so replace them instead.
 std::string storable_text(const std::string& text) {
@@ -133,6 +146,24 @@ std::optional<Job> JobRepository::find(std::int64_t id) {
     return read_job(rows.one_row());
 }
 
+std::vector<Job> JobRepository::list(const JobFilter& filter) {
+    std::optional<std::string> status;
+    if (filter.status) {
+        status = to_string(*filter.status);
+    }
+    const auto rows = tx_.exec(
+        "SELECT " + columns_with_payload("'{}'") + R"(
+            FROM jobs
+            WHERE ($1::text IS NULL OR queue = $1)
+              AND ($2::text IS NULL OR status = $2)
+              AND ($3::bigint IS NULL OR id < $3)
+            ORDER BY id DESC
+            LIMIT $4
+        )",
+        pqxx::params{filter.queue, status, filter.before_id, filter.limit});
+    return read_jobs(rows);
+}
+
 std::optional<std::int64_t> JobRepository::find_id_by_key(const std::string& queue,
                                                           const std::string& idempotency_key) {
     return optional_id(tx_.exec(
@@ -156,11 +187,7 @@ std::vector<Job> JobRepository::claim(const ClaimRequest& request) {
         pqxx::params{request.queue, request.limit, request.worker_id,
                      static_cast<std::int64_t>(request.lease.count())});
 
-    std::vector<Job> jobs;
-    jobs.reserve(static_cast<std::size_t>(rows.size()));
-    for (const auto& row : rows) {
-        jobs.push_back(read_job(pqxx::row(row)));
-    }
+    std::vector<Job> jobs = read_jobs(rows);
     // PostgreSQL does not promise that RETURNING keeps the CTE's order.
     std::sort(jobs.begin(), jobs.end(), [](const Job& a, const Job& b) {
         return std::tuple(-a.priority, a.run_at, a.id) < std::tuple(-b.priority, b.run_at, b.id);

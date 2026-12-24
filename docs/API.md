@@ -6,6 +6,8 @@ Status: approved design. The README lists what is implemented so far.
 - There is **no authentication**. The server listens on `127.0.0.1` by default.
 - An API enqueue runs in its own transaction. It is not atomic with changes your application makes elsewhere; use the C++ library for that.
 
+**Not built yet:** `POST /v1/jobs/{id}/retry` and `GET /metrics` arrive in Phase 3.
+
 | Method and path | Purpose |
 |---|---|
 | `POST /v1/jobs` | Enqueue |
@@ -34,7 +36,7 @@ Status: approved design. The README lists what is implemented so far.
 |---|---|
 | `type` | Required, 1–128 characters |
 | `queue` | 1–128 characters, default `default` |
-| `payload` | JSON object, default `{}` |
+| `payload` | JSON object, default `{}`, at most 64 levels deep, no NUL characters |
 | `priority` | -1000 to 1000, default 0; higher runs first |
 | `delay_ms` | 0 to 30 days, default 0 |
 | `max_attempts` | 1–100, default 5 |
@@ -106,9 +108,10 @@ The body is optional: `{"extra_attempts": 5}` (1–100, default 5).
 | 404 | `not_found` | No such job or route |
 | 409 | `not_dead` | Only dead jobs can be retried |
 | 413 | `payload_too_large` | Body is over 256 KiB |
+| Other 4xx | `http_error` | The request was malformed at the HTTP level |
 | 415 | `unsupported_media_type` | Send `application/json` |
 | 500 | `internal` | Unexpected; details are logged, not returned |
-| 503 | `unavailable` | Database or pool unavailable; nothing was written |
+| 503 | `unavailable` | Database unavailable, busy or too slow; nothing was written |
 | 503 | `outcome_unknown` | Connection failed during commit; the job may exist |
 
 After `outcome_unknown` or a client timeout, retry with the **same idempotency key**. Without one, a retry can create a second job.

@@ -182,3 +182,40 @@ One test checked that no transaction was open while a handler ran. It sometimes 
 ### My notes
 
 _Write the answers, and anything that surprised you, in your own words._
+
+## Phase 2, milestone 6: REST API, CI and MVP check
+
+### What changed
+
+- `taskforge api` serves enqueue, status, list and health endpoints.
+- `ConnectionPool` shares a few connections between many requests.
+- GitHub Actions builds and tests on Linux with GCC and Clang, and builds on macOS.
+
+### The bug: one request could crash the API
+
+- **Symptom:** a body with 100,000 nested brackets ended the process.
+- **Cause:** the depth check existed, but the payload was *copied* first. Copying JSON recurses once per level, and the stack ran out.
+- **Fix:** move the payload instead of copying it, so the check runs first.
+- **Lesson:** validate untrusted input before doing anything else with it. Test with hostile input, not only wrong input.
+
+### Concepts
+
+- **Connection pool.** Opening a connection is slow and PostgreSQL allows about 100. The pool lends each one to a single request at a time.
+- **Stale connections.** A database restart breaks every idle connection. The service retries once on a new one, but only when the failure came *before* commit, so nothing can be saved twice.
+- **Unknown outcome.** If the connection drops *during* commit, nobody can say whether it was saved. The API reports `outcome_unknown` instead of guessing. An idempotency key makes the retry safe.
+- **Liveness and readiness.** `/healthz` asks "should this process be restarted?" and `/readyz` asks "can it do its work?". A database outage should fail only the second.
+- **Cursor paging.** "Older than ID 4" stays correct when new jobs arrive. "Skip the first 4" does not.
+- **Status codes.** 4xx means the client must change the request. 5xx means it may retry.
+- **More than one compiler.** Newer GCC and Clang rejected `{.workers = 4}` because `database_url` had no default. Apple's Clang had said nothing. Testing on Linux before pushing found it.
+
+### Questions
+
+1. Why is retrying after a lost connection safe before commit but not during it?
+2. Why does a repeated idempotency key return 200 rather than an error?
+3. What happens if the pool is larger than PostgreSQL's connection limit?
+4. A client times out waiting for `POST /v1/jobs`. What should it do?
+5. Why does the API need its own transaction for each request?
+
+### My notes
+
+_Write the answers, and anything that surprised you, in your own words._

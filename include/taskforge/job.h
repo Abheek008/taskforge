@@ -55,7 +55,7 @@ struct Job {
 // What a caller supplies to create a job.
 struct NewJob {
     std::string queue{"default"};
-    std::string type;
+    std::string type{};
     nlohmann::json payload = nlohmann::json::object();
     int priority{0};
     int max_attempts{5};
@@ -75,5 +75,8 @@ private:
 
 // Throws InvalidJob if PostgreSQL would reject the job or a limit is exceeded.
 void validate(const NewJob& job);
+
+// The same check for a queue name on its own.
+void validate_queue(const std::string& queue);
 
 }  // namespace taskforge

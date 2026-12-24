@@ -40,11 +40,14 @@ target_compile_options(taskforge_warnings
 
 add_library(taskforge_core
     src/config.cpp
+    src/connection_pool.cpp
     src/enqueue.cpp
     src/handler_registry.cpp
+    src/http_api.cpp
     src/job.cpp
     src/job_json.cpp
     src/job_repository.cpp
+    src/job_service.cpp
     src/migrate.cpp
     src/worker_pool.cpp
     ${PROJECT_BINARY_DIR}/generated/bundled_migrations.cpp
@@ -60,6 +63,7 @@ target_link_libraries(taskforge_core
         libpqxx::pqxx
         nlohmann_json::nlohmann_json
     PRIVATE
+        httplib::httplib
         spdlog::spdlog
         taskforge_warnings
 )
@@ -106,11 +110,12 @@ if(BUILD_TESTING)
     add_executable(taskforge_tests
         tests/claim_test.cpp
         tests/config_test.cpp
-        tests/dependencies_test.cpp
+        tests/connection_pool_test.cpp
         tests/email_handler_test.cpp
         tests/enqueue_test.cpp
         tests/finish_test.cpp
         tests/handler_registry_test.cpp
+        tests/http_api_test.cpp
         tests/job_json_test.cpp
         tests/job_test.cpp
         tests/migrate_test.cpp
@@ -131,7 +136,6 @@ if(BUILD_TESTING)
             taskforge_warnings
             GTest::gtest_main
             httplib::httplib
-            spdlog::spdlog
     )
 
     include(GoogleTest)

@@ -97,6 +97,17 @@ TEST(NewJobTest, RejectsBadPayload) {
     EXPECT_EQ(rejected_field([](NewJob& job) { job.payload["a"] = "\\u0000"; }), "");
 }
 
+TEST(NewJobTest, LimitsPayloadDepth) {
+    const auto nested = [](int levels) {
+        return nlohmann::json::parse(std::string(static_cast<std::size_t>(levels - 1), '[') +
+                                     std::string(static_cast<std::size_t>(levels - 1), ']'));
+    };
+    // The payload object itself is the first level.
+    EXPECT_EQ(rejected_field([&](NewJob& job) { job.payload["a"] = nested(64); }), "");
+    EXPECT_EQ(rejected_field([&](NewJob& job) { job.payload["a"] = nested(65); }), "payload");
+    EXPECT_EQ(rejected_field([&](NewJob& job) { job.payload["a"] = nested(200'000); }), "payload");
+}
+
 TEST(NewJobTest, RejectsNumbersOutsideLimits) {
     using std::chrono::milliseconds;
     EXPECT_EQ(rejected_field([](NewJob& job) { job.priority = 1001; }), "priority");

@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    name: Linux, ${{ matrix.compiler }}, ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { compiler: g++, preset: debug }
+          - { compiler: clang++, preset: asan }
+          - { compiler: clang++, preset: tsan }
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: taskforge
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: taskforge
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U taskforge"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      CXX: ${{ matrix.compiler }}
+      TASKFORGE_TEST_DB: host=127.0.0.1 port=5432 user=taskforge password=ci_only dbname=taskforge
+      # A database test that would be skipped is a failure here.
+      TASKFORGE_REQUIRE_DB: "1"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          # libclang-rt holds the sanitizers for Ubuntu 24.04's default Clang, 18.
+          sudo apt-get install --yes --no-install-recommends ninja-build libpq-dev clang libclang-rt-18-dev
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }} --parallel 4
+
+  macos:
+    name: macOS, build and unit tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install packages
+        run: brew install ninja libpqxx
+      - name: Configure
+        run: cmake --preset debug
+      - name: Build
+        run: cmake --build --preset debug
+      # GitHub's macOS machines cannot run the PostgreSQL container, so the
+      # database tests are skipped here. The Linux jobs run them all.
+      - name: Test
+        run: ctest --preset debug --parallel 4

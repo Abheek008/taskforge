@@ -377,7 +377,7 @@ Enqueue keys stop duplicate *jobs*. They do not stop one job from *running* twic
 | Maintenance: reaper, depth sampling, optional retention | 1 | One |
 | HTTP for metrics and health | Small | None |
 
-A worker process therefore uses **N + 2** connections. The API process uses a fixed pool, default 8. A pool request that waits over 2 seconds returns 503. PostgreSQL allows 100 connections by default, so the total across processes must stay below that.
+A worker process therefore uses **N + 2** connections. The API process uses a fixed pool, default 8. A pool request that waits over 2 seconds returns 503, as does a statement that runs over 5 seconds. PostgreSQL allows 100 connections by default, so the total across processes must stay below that.
 
 A `pqxx::connection` is not thread-safe. Workers own theirs outright; only the API shares, through a mutex-guarded pool that lends each connection to one request at a time.
 
@@ -385,7 +385,7 @@ Shared state is small: the read-only registry, the mutex-guarded table of held j
 
 ### Built so far
 
-Phase 2 has worker threads, the handler registry, polling, guarded complete and fail updates, a fixed 1-second retry delay, reconnection, and a stop that waits for running jobs. Heartbeats, cancellation (`Cancelled`, `cancelled()`, `sleep_for()`), backoff with jitter, the reaper, batches, the shutdown deadline and recovery from an unknown completion belong to Phase 3.
+Phase 2 has the REST API except retry and metrics, and worker threads, the handler registry, polling, guarded complete and fail updates, a fixed 1-second retry delay, reconnection, and a stop that waits for running jobs. Heartbeats, cancellation (`Cancelled`, `cancelled()`, `sleep_for()`), backoff with jitter, the reaper, batches, the shutdown deadline and recovery from an unknown completion belong to Phase 3.
 
 ### Handler interface
 
@@ -525,7 +525,7 @@ The heartbeat must be at most a third of the lease. A worker process serves one 
 
 ## 10. Security
 
-The API has no authentication, so it and PostgreSQL bind to `127.0.0.1` by default. SQL always uses parameters. Bodies are limited to 256 KiB. Payloads are stored unencrypted, so they should carry references rather than secrets.
+The API requires `Content-Type: application/json`, which stops other web pages from posting jobs through a user's browser. Payload depth is limited to 64 levels because copying or writing JSON recurses. The API has no authentication, so it and PostgreSQL bind to `127.0.0.1` by default. SQL always uses parameters. Bodies are limited to 256 KiB. Payloads are stored unencrypted, so they should carry references rather than secrets.
 
 ## 11. Code layout
 

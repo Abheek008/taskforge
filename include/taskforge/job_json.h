@@ -20,7 +20,9 @@ public:
 nlohmann::json job_to_json(const Job& job);
 
 // Reads and validates an enqueue request. Throws InvalidJob or UnknownField.
-NewJob new_job_from_json(const nlohmann::json& body);
+// Pass an untrusted body with std::move: copying very deeply nested JSON
+// overflows the stack, and this function rejects it without copying.
+NewJob new_job_from_json(nlohmann::json body);
 
 std::string format_timestamp(Timestamp time);
 

@@ -141,6 +141,26 @@ TEST_F(ReaperTest, ConcurrentReapersHandleEachJobOnce) {
     EXPECT_EQ(std::adjacent_find(all.begin(), all.end()), all.end());
 }
 
+// A delayed job, its retry and its recovery each wait for their own time.
+TEST_F(ReaperTest, DelayRetryAndRecoveryKeepTheirOwnTimes) {
+    execute("INSERT INTO jobs (type, run_at) VALUES ('t', now() + interval '1 hour')");
+    const auto claim = [&] {
+        return with_repository([&](JobRepository& r) { return r.claim({.worker_id = "w"}); });
+    };
+    EXPECT_TRUE(claim().empty());
+    execute("UPDATE jobs SET run_at = now()");
+    const auto first = claim().at(0);
+    with_repository([&](JobRepository& r) {
+        return r.fail(claim_of(first), {.error = "x", .retry_delay = 1h});
+    });
+    EXPECT_TRUE(claim().empty()) << "retry before its backoff";
+    execute("UPDATE jobs SET run_at = now()");
+    ASSERT_EQ(claim().size(), 1U);
+    execute("UPDATE jobs SET lease_until = now() - interval '1 second'");
+    ASSERT_EQ(reap(10, {.base = 1h, .cap = 1h}).size(), 1U);
+    EXPECT_TRUE(claim().empty()) << "recovered job before its backoff";
+}
+
 TEST_F(ReaperTest, DoesNotWaitForLockedJob) {
     add_running(1, "-1 second");
     auto connection = connect();

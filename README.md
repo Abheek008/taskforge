@@ -16,7 +16,9 @@ A durable background job queue built with C++20 and PostgreSQL. A job can be add
 | REST API: enqueue, status, list, health | Done |
 | Leases, heartbeats, fencing, crash recovery | Done |
 | Retries with backoff and jitter, dead jobs, graceful shutdown | Done |
-| Prometheus metrics, structured logs | Done |
+| Delayed jobs, priorities with a fairness rule | Done |
+| LISTEN/NOTIFY wake-ups | Done |
+| Prometheus metrics, structured logs, Grafana dashboard | Done |
 | Benchmarks | Planned |
 
 ## Enqueue a job
@@ -31,6 +33,8 @@ taskforge::enqueue(tx, {.type = "order_confirmation",
                         .idempotency_key = "order-confirm-" + std::to_string(order_id)});
 tx.commit();  // the order and the job are saved together
 ```
+
+Other options: `priority` (higher first), `delay` or `run_at` (start later), `queue` and `max_attempts`.
 
 If the transaction rolls back, neither exists. This works only when the `jobs` table is in the same database as your own tables.
 
@@ -141,6 +145,8 @@ To run a worker until you press Ctrl-C:
 | `TASKFORGE_QUEUE` | `default` | Queue to serve |
 | `TASKFORGE_WORKERS` | 4 | Threads, 1 to 64, each with one connection |
 | `TASKFORGE_POLL_MS` | 500 | Wait between checks when the queue is empty |
+| `TASKFORGE_NOTIFY` | 1 | Announce new jobs, and wake idle workers when one is announced; 0 turns it off. Set it for the API too |
+| `TASKFORGE_FAIR_EVERY` | 10 | Every Nth claim takes the longest-waiting job, whatever its priority; 0 turns it off |
 | `TASKFORGE_LEASE_MS` | 30000 | How long a job stays with a worker that has gone silent |
 | `TASKFORGE_HEARTBEAT_MS` | 10000 | Time between renewals, at most a third of the lease |
 | `TASKFORGE_REAP_MS` | 5000 | Time between searches for expired leases |
@@ -184,6 +190,22 @@ The API has no authentication, so it listens on `127.0.0.1` by default. A job po
 | `TASKFORGE_HTTP_HOST` | `127.0.0.1` | Address to listen on |
 | `TASKFORGE_HTTP_PORT` | 8080 | Port |
 | `TASKFORGE_API_POOL_SIZE` | 8 | Database connections, 1 to 64 |
+
+### See the dashboard
+
+This starts Prometheus and Grafana, about 640 MB to download the first time:
+
+```bash
+docker compose --env-file .env -f deploy/docker-compose.yml --profile monitoring up -d
+```
+
+Open <http://127.0.0.1:3000>. It shows the API on port 8080 and workers on ports 9091 and 9092. Nothing is kept between runs. To stop only the monitoring:
+
+```bash
+docker compose --env-file .env -f deploy/docker-compose.yml --profile monitoring rm -sf grafana prometheus
+```
+
+On Linux, containers cannot reach programs that listen only on `127.0.0.1`. Set `TASKFORGE_HTTP_HOST` to the Docker bridge address, usually `172.17.0.1`, and never to a public one.
 
 ### Test
 

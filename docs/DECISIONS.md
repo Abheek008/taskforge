@@ -58,14 +58,15 @@ Running rows are limited by worker slots, so reading them all is cheap. In a scr
 
 **Revisit if** Phase 5 shows claim queries are the limit.
 
-## 7. Polling first
+## 7. Polling, with NOTIFY as a hint
 
 | Option | For | Against |
 |---|---|---|
-| **Polling with jitter** | Simple; cannot miss a job | Up to 500 ms delay; idle queries |
-| `LISTEN/NOTIFY` plus polling | Lower latency | Extra connection; notifications can be missed; commit contention |
+| **Polling plus `LISTEN/NOTIFY`** | Starts jobs in a few milliseconds; a lost notification only adds delay | One more connection per process; brief lock at commit |
+| Polling only | Simplest; cannot miss a job | Up to 500 ms delay, or many idle queries |
+| `LISTEN/NOTIFY` only | No idle queries | Loses jobs when a notification is lost |
 
-NOTIFY is a Phase 4 option, and polling would remain as the fallback.
+In a trial, the typical wait fell from 83 ms to 2.5 ms with the same idle load. Phase 1 chose polling only; this was added in Phase 4.
 
 ## 8. Status as text with a check
 
@@ -149,3 +150,22 @@ This replaces the Phase 1 design, which allowed a late finish.
 | **Keep trying, then check whether it was saved** | A short outage does not repeat work | The thread waits meanwhile |
 | Give up at once | Simple | Every connection problem repeats a job |
 | Keep the result in memory and move on | The thread stays busy | Results pile up, and a crash loses them |
+
+## 18. Fairness by an occasional claim out of order
+
+| Option | For | Against |
+|---|---|---|
+| **Every Nth claim takes the longest-due job** | No new index or background work; easy to explain and turn off | Priority is not absolute |
+| Raise priority as jobs age | Smooth | Rewrites waiting rows again and again, or needs a computed order that no index serves |
+| Strict priority only | Simple | Low priorities can wait for ever |
+| Separate queues and workers | Full control | Idle workers in one queue cannot help another |
+
+## 19. No per-queue concurrency limit yet
+
+| Option | For | Against |
+|---|---|---|
+| **Leave it out** | Claims stay fast and simple | A limit across processes is not possible |
+| Count running jobs, then claim | Little code | Wrong: in a trial, a limit of 5 let through 27 to 32 |
+| Lock the queue, count, then claim | Correct | Claims on that queue were about 5 times slower |
+
+A queue served by one worker process is already limited by its number of threads. **Revisit if** a real queue needs more than one process and a limit.

@@ -14,11 +14,20 @@
 
 namespace taskforge {
 
+// The PostgreSQL channel that announces new jobs. The payload is the queue.
+inline constexpr const char* notify_channel = "taskforge_jobs";
+
+enum class ClaimOrder {
+    Priority,     // highest priority first, then earliest run_at
+    LongestDue    // the one job that has been due longest, whatever its priority
+};
+
 struct ClaimRequest {
     std::string queue{"default"};
     std::string worker_id{};  // becomes lease_owner
     int limit{1};
     std::chrono::milliseconds lease{std::chrono::seconds{30}};
+    ClaimOrder order{ClaimOrder::Priority};
 };
 
 // Proof of which claim a worker holds. attempts never goes down, so an old
@@ -87,6 +96,9 @@ public:
     //
     // Commit before running the jobs: until then their rows stay locked, and a
     // rollback or lost connection makes them pending again.
+    //
+    // ClaimOrder::LongestDue returns at most one job. It can return none while
+    // jobs are waiting, if another worker takes the same one first.
     std::vector<Job> claim(const ClaimRequest& request);
 
     // The functions below act on a claimed job, and change it only while the

@@ -221,7 +221,7 @@ TEST_F(LeasedWorkerTest, SavedResultIsRecognisedWhenReplyIsLost) {
     }));
     pool.stop();
     EXPECT_TRUE(proxy.has_cut());
-    EXPECT_EQ(metrics->render().find("results_discarded_total{"), std::string::npos);
+    EXPECT_NE(metrics->render().find("results_discarded_total{queue=\"default\"} 0"), std::string::npos);
     EXPECT_EQ(find(1).status, JobStatus::Done);
     EXPECT_EQ(runs, 1);
 }

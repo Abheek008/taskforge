@@ -62,7 +62,7 @@ TEST(NewJobTest, AcceptsDefaultsAndLimits) {
         job.idempotency_key = std::string(255, 'k');
         job.priority = -1000;
         job.max_attempts = 100;
-        job.delay = std::chrono::days{30};
+        job.delay = std::chrono::days{366};
     }), "");
 }
 
@@ -116,8 +116,19 @@ TEST(NewJobTest, RejectsNumbersOutsideLimits) {
     EXPECT_EQ(rejected_field([](NewJob& job) { job.max_attempts = 101; }), "max_attempts");
     EXPECT_EQ(rejected_field([](NewJob& job) { job.delay = milliseconds{-1}; }), "delay_ms");
     EXPECT_EQ(rejected_field([](NewJob& job) {
-        job.delay = std::chrono::days{30} + milliseconds{1};
+        job.delay = std::chrono::days{366} + milliseconds{1};
     }), "delay_ms");
+}
+
+TEST(NewJobTest, ChecksRunTime) {
+    const auto now = std::chrono::floor<std::chrono::microseconds>(std::chrono::system_clock::now());
+    EXPECT_EQ(rejected_field([&](NewJob& job) { job.run_at = now + std::chrono::days{365}; }), "");
+    EXPECT_EQ(rejected_field([&](NewJob& job) { job.run_at = now - std::chrono::days{9999}; }), "");
+    EXPECT_EQ(rejected_field([&](NewJob& job) { job.run_at = now + std::chrono::days{367}; }), "run_at");
+    EXPECT_EQ(rejected_field([&](NewJob& job) {
+        job.run_at = now;
+        job.delay = std::chrono::milliseconds{1};
+    }), "run_at");
 }
 
 }  // namespace

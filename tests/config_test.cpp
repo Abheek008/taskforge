@@ -41,6 +41,7 @@ TEST(ConfigTest, HasWorkerDefaults) {
     EXPECT_EQ(config.workers, 4);
     EXPECT_EQ(config.poll_interval, std::chrono::milliseconds{500});
     EXPECT_EQ(config.lease, std::chrono::seconds{30});
+    EXPECT_EQ(config.fair_every, 10);
     EXPECT_EQ(config.http_host, "127.0.0.1");
     EXPECT_EQ(config.http_port, 8080);
     EXPECT_EQ(config.api_pool_size, 8);

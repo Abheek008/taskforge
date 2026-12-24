@@ -93,6 +93,24 @@ protected:
     }
 };
 
+TEST_F(MetricsDatabaseTest, RareEventsAreCountedFromZero) {
+    taskforge::HandlerRegistry handlers;
+    handlers.add("good", [](taskforge::JobContext&) -> taskforge::Result { return taskforge::Success{}; });
+    auto metrics = std::make_shared<Metrics>();
+    taskforge::WorkerPool pool({.database_url = connection_string(), .queue = "q", .workers = 1},
+                               std::move(handlers), metrics);
+    pool.start();
+
+    const auto text = metrics->render();
+    for (const std::string series : {
+             R"(jobs_completed_total{queue="q",type="good"})", R"(job_failures_total{queue="q",type="good"})",
+             R"(job_failures_total{queue="q",type="unknown"})", R"(job_retries_total{queue="q"})",
+             R"(jobs_dead_total{queue="q"})", R"(leases_expired_total{now="pending",queue="q"})",
+             R"(leases_expired_total{now="dead",queue="q"})", R"(results_discarded_total{queue="q"})"}) {
+        EXPECT_EQ(value(text, series), 0) << series;
+    }
+}
+
 TEST_F(MetricsDatabaseTest, WorkerReportsWhatHappened) {
     execute(R"(
         INSERT INTO jobs (type, max_attempts) VALUES ('good', 5), ('bad', 1), ('made-up-by-client', 1);

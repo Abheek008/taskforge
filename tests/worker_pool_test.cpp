@@ -110,6 +110,41 @@ TEST_F(WorkerPoolTest, RunsJobsAtTheSameTime) {
     EXPECT_TRUE(eventually([&] { return met == workers; }));
 }
 
+// More important work arrives as fast as it is done, so it never runs out.
+TEST_F(WorkerPoolTest, LowPriorityIsNotStarvedUnderSustainedLoad) {
+    const auto low_priority_done = [this](int fair_every) {
+        auto connection = connect();
+        pqxx::nontransaction(connection).exec(
+            "TRUNCATE jobs; "
+            "INSERT INTO jobs (type, priority, run_at) SELECT 'test', 0, now() - interval '1 hour' "
+            "FROM generate_series(1, 5); "
+            "INSERT INTO jobs (type, priority) SELECT 'test', 1 FROM generate_series(1, 20)");
+        std::atomic<int> high{0};
+        std::atomic<int> low{0};
+        auto fair = options(2);
+        fair.fair_every = fair_every;
+        WorkerPool pool(fair, with_handler([&](JobContext& context) -> Result {
+            if (context.job().priority == 0) {
+                ++low;
+                return taskforge::Success{};
+            }
+            ++high;
+            auto own = connect();
+            pqxx::work tx(own);
+            taskforge::enqueue(tx, {.type = "test", .priority = 1});
+            tx.commit();
+            return taskforge::Success{};
+        }));
+        pool.start();
+        EXPECT_TRUE(eventually([&] { return high >= 100; }));
+        pool.stop();
+        return low.load();
+    };
+
+    EXPECT_EQ(low_priority_done(0), 0) << "strict priority is expected to starve them";
+    EXPECT_EQ(low_priority_done(10), 5);
+}
+
 TEST_F(WorkerPoolTest, RetriesUntilSuccess) {
     const auto id = add_job();
     WorkerPool pool(options(1), with_handler([](JobContext& context) -> Result {

@@ -2,6 +2,26 @@
 
 Real defects found while building TaskForge, newest first. "Actual" is what was observed, not a guess. Each has a test that fails without its fix, unless noted.
 
+## 11. The dashboard did not show expired leases
+
+- **Failure scenario:** A worker is killed, and its leases expire for the first time since the reaper's process started.
+- **Expected:** The dashboard shows them.
+- **Actual:** It stayed at 0, although the counter itself said 2.
+- **Root cause:** Counters appeared only with their first event. Prometheus measures the change between two readings, and there was no earlier reading.
+- **Fix:** Workers publish their counters at zero when they start.
+- **Regression test:** `MetricsDatabaseTest.RareEventsAreCountedFromZero`
+- **How it was found:** Killing a worker while watching the new dashboard.
+
+## 10. Future jobs slowed down claiming
+
+- **Failure scenario:** 100,000 jobs scheduled for later at a high priority, and one job due now at a lower one.
+- **Expected:** Finding the due job takes a few page reads.
+- **Actual:** 1,092 pages and 8 ms for every claim, against 0.1 ms without them.
+- **Root cause:** The claim followed the index in order, through every future job of the higher priority.
+- **Fix:** Look at one priority at a time.
+- **Regression test:** `ClaimTest.FutureJobsOfHigherPriorityAreNotRead`
+- **How it was found:** Measuring before Phase 4.
+
 ## 9. A crash test ran out of workers and blamed the queue
 
 - **Failure scenario:** `NoJobIsLostUnderRandomKillsAndOutages` on GitHub's slower machines. A worker process was still starting when the simulated outage began.

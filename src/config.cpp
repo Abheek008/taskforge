@@ -55,6 +55,7 @@ Config load_config(const SettingLookup& lookup) {
         config.queue = *queue;
     }
     config.workers = read_integer(lookup, "TASKFORGE_WORKERS", config.workers, 1, 64);
+    config.fair_every = read_integer(lookup, "TASKFORGE_FAIR_EVERY", config.fair_every, 0, 1'000'000);
     constexpr int hour = 3'600'000;
     read_milliseconds(lookup, "TASKFORGE_POLL_MS", config.poll_interval, 10, 60'000);
     read_milliseconds(lookup, "TASKFORGE_LEASE_MS", config.lease, 1'000, hour);
@@ -78,6 +79,7 @@ Config load_config(const SettingLookup& lookup) {
         config.http_host = *host;
     }
     config.http_port = read_integer(lookup, "TASKFORGE_HTTP_PORT", config.http_port, 1, 65'535);
+    config.notify = read_integer(lookup, "TASKFORGE_NOTIFY", 1, 0, 1) == 1;
     config.metrics_port = read_integer(lookup, "TASKFORGE_METRICS_PORT", config.metrics_port, 0, 65'535);
     if (const auto level = lookup("TASKFORGE_LOG_LEVEL")) {
         if (*level != "debug" && *level != "info" && *level != "warning" && *level != "error") {

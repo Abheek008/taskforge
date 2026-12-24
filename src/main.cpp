@@ -47,7 +47,7 @@ int run_api() {
     taskforge::configure_logging(config.log_level);
 
     taskforge::ConnectionPool pool({.database_url = config.database_url, .size = config.api_pool_size});
-    taskforge::JobService service(pool);
+    taskforge::JobService service(pool, config.notify);
     // A few more threads than connections, so that /healthz still answers when
     // every connection is busy.
     taskforge::HttpApi api(service, config.api_pool_size + 4);

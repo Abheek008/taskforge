@@ -53,6 +53,7 @@ add_library(taskforge_core
     src/job_json.cpp
     src/job_repository.cpp
     src/job_service.cpp
+    src/listener.cpp
     src/log.cpp
     src/maintenance.cpp
     src/metrics.cpp
@@ -143,6 +144,7 @@ if(BUILD_TESTING)
         tests/http_api_test.cpp
         tests/job_json_test.cpp
         tests/job_test.cpp
+        tests/listener_test.cpp
         tests/metrics_test.cpp
         tests/migrate_test.cpp
         tests/reaper_test.cpp

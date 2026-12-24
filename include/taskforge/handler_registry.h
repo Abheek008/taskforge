@@ -5,6 +5,7 @@
 #include <map>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "taskforge/cancellation.h"
 #include "taskforge/job.h"
@@ -56,6 +57,8 @@ public:
 
     // Returns nullptr if the type is not registered.
     const Handler* find(const std::string& type) const;
+
+    std::vector<std::string> types() const;
 
 private:
     std::map<std::string, Handler> handlers_;

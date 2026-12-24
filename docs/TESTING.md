@@ -29,7 +29,8 @@ The SQL is the product, so database behaviour is tested against real PostgreSQL 
 | Migration | Run twice, and twice at once | Applied once |
 | Transactional enqueue | Roll back the business transaction | No order and no job |
 | Transactional enqueue | Commit it | Both exist |
-| Concurrent claim | 8 threads, 10,000 jobs, long lease | Every job claimed once, none left |
+| Concurrent claim | 8 threads, 10,000 jobs, long lease; one at a time and in batches of 25 | Every job claimed once, none left |
+| Lost claim | Roll back, or end the session, before commit | Job is pending again, attempt not counted |
 | Claim order | Mixed priorities and times, one worker | Priority, then due time; future jobs untouched |
 | Locked row | Hold a lock on the first job, claim from another connection | Returns the next job without waiting |
 | State transitions | Try every operation from every state | Only transitions in DESIGN.md change a row |

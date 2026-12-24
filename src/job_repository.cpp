@@ -1,16 +1,18 @@
 #include "taskforge/job_repository.h"
 
+#include <algorithm>
 #include <chrono>
 #include <stdexcept>
-#include <string_view>
+#include <string>
+#include <tuple>
 
 namespace taskforge {
 namespace {
 
 // Times are read as whole microseconds since 1970, which avoids parsing text
 // that depends on the session's time zone and date style.
-constexpr std::string_view find_sql = R"(
-    SELECT id, queue, type, payload::text AS payload, status, priority, attempts, max_attempts,
+const std::string job_columns = R"(
+           id, queue, type, payload::text AS payload, status, priority, attempts, max_attempts,
            lease_owner, idempotency_key, last_error,
            (extract(epoch FROM run_at)       * 1000000)::bigint AS run_at,
            (extract(epoch FROM lease_until)  * 1000000)::bigint AS lease_until,
@@ -19,9 +21,31 @@ constexpr std::string_view find_sql = R"(
            (extract(epoch FROM updated_at)   * 1000000)::bigint AS updated_at,
            (extract(epoch FROM started_at)   * 1000000)::bigint AS started_at,
            (extract(epoch FROM completed_at) * 1000000)::bigint AS completed_at
-    FROM jobs
-    WHERE id = $1
 )";
+
+// The CTE picks and locks the rows; the UPDATE changes exactly those. SKIP
+// LOCKED makes concurrent claimers move on to different rows. claimed_id is
+// named so that "id" in job_columns can only mean jobs.id.
+const std::string claim_sql = R"(
+    WITH claimed AS (
+        SELECT id AS claimed_id
+        FROM jobs
+        WHERE queue = $1 AND status = 'pending' AND run_at <= now()
+        ORDER BY priority DESC, run_at, id
+        LIMIT $2
+        FOR UPDATE SKIP LOCKED
+    )
+    UPDATE jobs
+    SET status = 'running',
+        attempts = attempts + 1,
+        lease_owner = $3,
+        lease_until = now() + $4 * interval '1 ms',
+        heartbeat_at = now(),
+        started_at = now(),
+        updated_at = now()
+    FROM claimed
+    WHERE id = claimed_id
+    RETURNING )" + job_columns;
 
 Timestamp to_timestamp(std::int64_t microseconds) {
     return Timestamp{std::chrono::microseconds{microseconds}};
@@ -85,7 +109,7 @@ std::optional<std::int64_t> JobRepository::insert(const NewJob& job) {
 }
 
 std::optional<Job> JobRepository::find(std::int64_t id) {
-    const auto rows = tx_.exec(find_sql, pqxx::params{id});
+    const auto rows = tx_.exec("SELECT " + job_columns + " FROM jobs WHERE id = $1", pqxx::params{id});
     if (rows.empty()) {
         return std::nullopt;
     }
@@ -97,6 +121,34 @@ std::optional<std::int64_t> JobRepository::find_id_by_key(const std::string& que
     return optional_id(tx_.exec(
         "SELECT id FROM jobs WHERE queue = $1 AND idempotency_key = $2",
         pqxx::params{queue, idempotency_key}));
+}
+
+std::vector<Job> JobRepository::claim(const ClaimRequest& request) {
+    if (request.worker_id.empty()) {
+        throw std::invalid_argument("worker_id must not be empty");
+    }
+    if (request.limit < 1) {
+        throw std::invalid_argument("claim limit must be at least 1");
+    }
+    if (request.lease <= std::chrono::milliseconds{0}) {
+        throw std::invalid_argument("lease must be positive");
+    }
+
+    const auto rows = tx_.exec(
+        claim_sql,
+        pqxx::params{request.queue, request.limit, request.worker_id,
+                     static_cast<std::int64_t>(request.lease.count())});
+
+    std::vector<Job> jobs;
+    jobs.reserve(static_cast<std::size_t>(rows.size()));
+    for (const auto& row : rows) {
+        jobs.push_back(read_job(pqxx::row(row)));
+    }
+    // PostgreSQL does not promise that RETURNING keeps the CTE's order.
+    std::sort(jobs.begin(), jobs.end(), [](const Job& a, const Job& b) {
+        return std::tuple(-a.priority, a.run_at, a.id) < std::tuple(-b.priority, b.run_at, b.id);
+    });
+    return jobs;
 }
 
 }  // namespace taskforge

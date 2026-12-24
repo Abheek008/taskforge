@@ -9,7 +9,8 @@ A durable background job queue built with C++20 and PostgreSQL. A job can be add
 | Build, pinned dependencies, local PostgreSQL | Done |
 | Schema, migrations, test databases | Done |
 | Job model and transactional enqueue | Done |
-| Claiming, workers, REST API | Planned |
+| Concurrent job claiming | Done |
+| Workers, REST API | Planned |
 | Heartbeats, retries with backoff, crash recovery, metrics | Planned |
 
 ## Enqueue a job
@@ -25,7 +26,7 @@ taskforge::enqueue(tx, {.type = "order_confirmation",
 tx.commit();  // the order and the job are saved together
 ```
 
-If the transaction rolls back, neither exists. This works only when the `jobs` table is in the same database as your own tables. Nothing runs the jobs yet; that comes with claiming and workers.
+If the transaction rolls back, neither exists. This works only when the `jobs` table is in the same database as your own tables. Nothing runs the jobs yet; that comes with the worker pool.
 
 ## Setup
 

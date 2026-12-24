@@ -98,3 +98,46 @@ The old `JobRepository::enqueue` opened and committed its own transaction. A cra
 ### My notes
 
 _Write the answers, and anything that surprised you, in your own words._
+
+## Phase 2, milestone 4: concurrent claiming
+
+### What changed
+
+- `JobRepository::claim` moves due jobs to running under a worker's lease.
+- Two tests have 8 workers compete for 10,000 jobs, one at a time and in batches.
+
+### How one claim works
+
+1. The `SELECT` finds due pending jobs in order, using the `jobs_claim` index.
+2. `FOR UPDATE` locks each chosen row; `SKIP LOCKED` passes over rows that others hold.
+3. The `UPDATE` marks those same rows as running and records the lease.
+4. Commit releases the locks. The job is now protected by its status and lease, not by a lock.
+
+### What breaking it showed
+
+| Change | Result |
+|---|---|
+| No `FOR UPDATE` | The same job was claimed up to six times, until the table's attempt limit rejected it; both 10,000-job tests failed |
+| `FOR UPDATE` without `SKIP LOCKED` | No duplicates, but a second worker waits; the skip test failed |
+
+So the row lock gives **correctness**, and `SKIP LOCKED` gives **concurrency**.
+
+### Concepts
+
+- **Lost update.** Without a lock, two workers read the same pending row. The second waits for the first's `UPDATE`, then overwrites it, because the outer `UPDATE` checks only the ID.
+- **Rechecking.** After getting a lock, PostgreSQL checks the `WHERE` clause again on the newest version of the row, so a job that has just been claimed no longer matches.
+- **Crash before commit.** PostgreSQL rolls back when the connection ends, so the job returns to pending with no attempt used.
+- **Crash after commit.** The job stays running until its lease expires. Recovering it is Phase 3.
+- **Order is approximate.** Locked rows are skipped, so a later job can start before an earlier one.
+
+### Questions
+
+1. Why is `SELECT` followed by a separate `UPDATE` unsafe without a lock?
+2. Why must the claim commit before the handler runs?
+3. An empty claim does not always mean an empty queue. Why?
+4. Why does the 10,000-job test check that at least two workers got jobs?
+5. Write the claim query from memory, then compare it with `src/job_repository.cpp`.
+
+### My notes
+
+_Write the answers, and anything that surprised you, in your own words._

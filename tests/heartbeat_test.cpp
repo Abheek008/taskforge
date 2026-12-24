@@ -67,9 +67,13 @@ TEST_F(HeartbeatTest, KeepsLeaseAliveUntilReleased) {
         EXPECT_EQ(hold.cancellation().reason(), CancelReason::None);
         EXPECT_GT(find(job.id).lease_until.value() - job.lease_until.value(), 1s);
     }
-    const auto after_release = find(job.id).heartbeat_at;
-    std::this_thread::sleep_for(300ms);
-    EXPECT_EQ(find(job.id).heartbeat_at, after_release);
+    // One renewal may already be on its way, so wait for them to stop. The
+    // interval is 100 ms, so half a second without one means they have.
+    EXPECT_TRUE(eventually([&] {
+        const auto before = find(job.id).heartbeat_at;
+        std::this_thread::sleep_for(500ms);
+        return find(job.id).heartbeat_at == before;
+    }));
 }
 
 TEST_F(HeartbeatTest, CancelsJobTakenByAnotherWorker) {

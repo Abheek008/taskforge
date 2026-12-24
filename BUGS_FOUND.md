@@ -2,6 +2,16 @@
 
 Real defects found while building TaskForge, newest first. "Actual" is what was observed, not a guess. Each has a test that fails without its fix, unless noted.
 
+## 9. A crash test ran out of workers and blamed the queue
+
+- **Failure scenario:** `NoJobIsLostUnderRandomKillsAndOutages` on GitHub's slower machines. A worker process was still starting when the simulated outage began.
+- **Expected:** All 1,500 jobs finish in time.
+- **Actual:** 1,369 were done when the time ran out. None were lost; the rest were still waiting.
+- **Root cause:** A worker that cannot connect when it starts exits, by design. The test never started it again, so one worker of three did the remaining work.
+- **Fix:** The test restarts ended workers, as a supervisor would, and now always starts one during an outage. The README says that workers need a supervisor.
+- **Regression test:** The test itself.
+- **How it was found:** CI. It had passed on a faster machine every time.
+
 ## 8. An old handler stopped lease renewal for the job's new attempt
 
 - **Failure scenario:** A job loses its lease while its handler is still running. Another thread in the *same* process claims it again. Then the first handler returns.

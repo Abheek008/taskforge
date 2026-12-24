@@ -54,10 +54,27 @@ public:
         return *this;
     }
 
-    void send(int signal) const { kill(pid_, signal); }
+    // Does nothing if the process has ended: kill(0, ...) would signal us too.
+    void send(int signal) const {
+        if (pid_ > 0) {
+            kill(pid_, signal);
+        }
+    }
+
+    // False once the process has ended.
+    bool running() {
+        int status = 0;
+        if (pid_ > 0 && waitpid(pid_, &status, WNOHANG) == pid_) {
+            pid_ = 0;
+        }
+        return pid_ > 0;
+    }
 
     // Waits for the end. Returns the exit code, or minus the signal number.
     int wait() {
+        if (pid_ <= 0) {
+            return 0;
+        }
         int status = 0;
         waitpid(pid_, &status, 0);
         pid_ = 0;

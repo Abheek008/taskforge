@@ -153,6 +153,8 @@ To run a worker until you press Ctrl-C:
 
 A second worker on the same machine needs its own `TASKFORGE_METRICS_PORT`.
 
+A running worker reconnects after a database outage, but one that cannot connect when it *starts* prints the reason and exits. Run workers under something that restarts them, such as systemd or Docker's restart policy.
+
 ### Use the REST API
 
 Start the API and a worker in two terminals:

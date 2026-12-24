@@ -159,6 +159,16 @@ TEST_F(CrashTest, NoJobIsLostUnderRandomKillsAndOutages) {
         workers.push_back(start_worker({{"TASKFORGE_WORKERS", "4"}}));
     }
 
+    // A worker that cannot reach the database when it starts reports that and
+    // exits, so like any deployment this needs something to start it again.
+    const auto restart_ended_workers = [&] {
+        for (auto& worker : workers) {
+            if (!worker.running()) {
+                worker = start_worker({{"TASKFORGE_WORKERS", "4"}});
+            }
+        }
+    };
+
     const unsigned seed = std::random_device{}();
     SCOPED_TRACE("seed " + std::to_string(seed));
     std::minstd_rand random(seed);
@@ -169,15 +179,17 @@ TEST_F(CrashTest, NoJobIsLostUnderRandomKillsAndOutages) {
         victim.wait();
         if (round == 2 || round == 5) {
             database().begin_outage();
+            victim = start_worker({{"TASKFORGE_WORKERS", "4"}});  // this one will exit
             std::this_thread::sleep_for(round == 2 ? 300ms : 1500ms);
             database().end_outage();
         }
-        victim = start_worker({{"TASKFORGE_WORKERS", "4"}});
+        restart_ended_workers();
     }
 
     EXPECT_TRUE(eventually([&] {
+        restart_ended_workers();
         return number("SELECT count(*) FROM jobs WHERE status IN ('pending', 'running')") == 0;
-    }));
+    }, 40s));
     EXPECT_EQ(number("SELECT count(*) FROM jobs WHERE status = 'done'"), jobs);
     EXPECT_EQ(number("SELECT count(*) FROM protected_effects"), jobs);
     RecordProperty("repeated_runs", number("SELECT count(*) FROM runs") - jobs);

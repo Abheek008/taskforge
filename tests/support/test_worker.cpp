@@ -10,6 +10,7 @@
 #include <chrono>
 #include <exception>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -23,7 +24,13 @@ namespace {
 taskforge::Result run(const std::string& database_url, taskforge::JobContext& context) {
     const auto& job = context.job();
     const bool first = job.attempts == 1;
-    pqxx::connection connection(database_url);
+    // One connection per thread. Opening one for every job uses up Docker
+    // Desktop's port forwarding when the tests are run several times in a row.
+    thread_local std::optional<pqxx::connection> kept;
+    if (!kept || !kept->is_open()) {
+        kept.emplace(database_url);
+    }
+    pqxx::connection& connection = *kept;
     {
         pqxx::work tx(connection);
         tx.exec("INSERT INTO runs (job_id, attempt) VALUES ($1, $2)",

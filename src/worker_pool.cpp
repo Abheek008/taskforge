@@ -20,6 +20,8 @@ namespace {
 using namespace std::chrono_literals;
 
 constexpr auto reconnect_delay = 1s;
+// Keeps many workers from flooding a database that is trying to recover.
+constexpr std::chrono::milliseconds min_save_retry_delay = 100ms;
 
 // The random part keeps the ID unique when a process ID is reused.
 std::string make_worker_id() {
@@ -279,7 +281,7 @@ void WorkerPool::record(pqxx::connection& connection, const Job& job, const Resu
             if (Cancellation::Clock::now() >= cancellation.lease_ends()) {
                 break;
             }
-            std::this_thread::sleep_for(options_.heartbeat / 20);
+            std::this_thread::sleep_for(std::max(options_.heartbeat / 20, min_save_retry_delay));
         }
     }
 

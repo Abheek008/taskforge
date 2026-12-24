@@ -211,20 +211,21 @@ What happens when:
 ### Claim
 
 ```sql
-WITH c AS (
-    SELECT id FROM jobs
+WITH claimed AS (
+    SELECT id AS claimed_id
+    FROM jobs
     WHERE queue = $1 AND status = 'pending' AND run_at <= now()
     ORDER BY priority DESC, run_at, id
     LIMIT $2
     FOR UPDATE SKIP LOCKED
 )
-UPDATE jobs j
-SET status = 'running', attempts = j.attempts + 1,
+UPDATE jobs
+SET status = 'running', attempts = attempts + 1,
     lease_owner = $3, lease_until = now() + $4 * interval '1 ms',
     heartbeat_at = now(), started_at = now(), updated_at = now()
-FROM c WHERE j.id = c.id
-RETURNING j.id, j.type, j.payload, j.attempts, j.max_attempts, j.priority,
-          j.run_at, j.created_at, j.started_at, j.idempotency_key;
+FROM claimed
+WHERE id = claimed_id
+RETURNING ...;  -- every column, read into a Job
 ```
 
 - **Why `SKIP LOCKED`:** with plain `FOR UPDATE`, every worker would queue behind the same first row. Skipping locked rows gives concurrent workers different jobs without waiting.
@@ -393,7 +394,7 @@ using Result = std::variant<Success, Retry, Permanent, Cancelled>;
 
 class JobContext {
 public:
-    const ClaimedJob& job() const;
+    const Job& job() const;
     bool cancelled() const;                        // poll this in long handlers
     bool sleep_for(std::chrono::milliseconds);     // false if cancelled
 };

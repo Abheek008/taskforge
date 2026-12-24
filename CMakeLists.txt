@@ -68,6 +68,7 @@ target_link_libraries(taskforge
 
 if(BUILD_TESTING)
     add_executable(taskforge_tests
+        tests/claim_test.cpp
         tests/config_test.cpp
         tests/dependencies_test.cpp
         tests/enqueue_test.cpp

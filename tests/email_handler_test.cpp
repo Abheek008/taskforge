@@ -10,7 +10,8 @@ taskforge::Result send(const nlohmann::json& payload, int attempt = 1) {
     taskforge::Job job;
     job.payload = payload;
     job.attempts = attempt;
-    taskforge::JobContext context(job);
+    taskforge::Cancellation never;
+    taskforge::JobContext context(job, never);
     return email_notification::send_email(context);
 }
 

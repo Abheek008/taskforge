@@ -1,6 +1,6 @@
 #include "taskforge/job_service.h"
 
-#include <spdlog/spdlog.h>
+#include "log_event.h"
 
 namespace taskforge {
 namespace {
@@ -50,7 +50,7 @@ auto JobService::run(Work work) {
                 if (!connection.reused()) {
                     throw Unavailable(error.what());
                 }
-                spdlog::warn("replacing a stale database connection");
+                log_event(spdlog::level::warn, "stale_connection_replaced");
             }
         } catch (const PoolTimeout& error) {
             throw Unavailable(error.what());
@@ -73,6 +73,19 @@ std::vector<Job> JobService::list(const JobFilter& filter) {
     return run([&](pqxx::work& tx) { return JobRepository(tx).list(filter); });
 }
 
+std::optional<Job> JobService::retry(std::int64_t id, int extra_attempts) {
+    return run([&](pqxx::work& tx) {
+        JobRepository repository(tx);
+        const bool retried = repository.retry_dead(id, extra_attempts);
+        auto job = repository.find(id);
+        if (job && !retried) {
+            throw NotDead("only dead jobs can be retried; this one is " +
+                          std::string(to_string(job->status)));
+        }
+        return job;
+    });
+}
+
 bool JobService::ready() {
     try {
         return run([](pqxx::work& tx) {
@@ -80,7 +93,7 @@ bool JobService::ready() {
             return true;
         });
     } catch (const std::exception& error) {
-        spdlog::warn("not ready: {}", error.what());
+        log_event(spdlog::level::warn, "not_ready", {{"error", error.what()}});
         return false;
     }
 }

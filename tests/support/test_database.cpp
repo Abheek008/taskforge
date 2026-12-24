@@ -43,6 +43,20 @@ TestDatabase::~TestDatabase() {
     }
 }
 
+void TestDatabase::administer(const std::string& sql) {
+    pqxx::nontransaction(admin_).exec(sql);
+}
+
+void TestDatabase::begin_outage() {
+    administer("ALTER DATABASE " + admin_.quote_name(name_) + " WITH ALLOW_CONNECTIONS false");
+    administer("SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = " +
+               admin_.quote(name_));
+}
+
+void TestDatabase::end_outage() {
+    administer("ALTER DATABASE " + admin_.quote_name(name_) + " WITH ALLOW_CONNECTIONS true");
+}
+
 void EmptyDatabaseTest::SetUp() {
     const auto server = environment("TASKFORGE_TEST_DB");
     if (server.empty()) {

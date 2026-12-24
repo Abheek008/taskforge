@@ -17,6 +17,7 @@
 #include "taskforge/client.h"
 #include "taskforge/config.h"
 #include "taskforge/job_repository.h"
+#include "taskforge/log.h"
 #include "taskforge/worker.h"
 
 namespace {
@@ -66,6 +67,7 @@ bool all_finished(const std::vector<taskforge::Job>& jobs) {
 
 int run() {
     const auto config = taskforge::load_config();
+    taskforge::configure_logging("error");  // so that only the example's own output shows
     pqxx::connection connection(config.database_url);
     const auto queue = new_queue_name();
     const auto ids = enqueue_emails(connection, queue);

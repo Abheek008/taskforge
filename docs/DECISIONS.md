@@ -123,3 +123,29 @@ The API is not the performance target; the queue is.
 |---|---|---|
 | **`std::thread` + atomic flag** | Works with the installed Apple Clang 15 | We write joining and cancellation |
 | `std::jthread` + `std::stop_token` | Standard | Missing from that compiler's library |
+
+## 15. Only the last error is stored
+
+| Option | For | Against |
+|---|---|---|
+| **`last_error` in the row, every failure in the logs** | No extra writes; one place to look | Earlier errors need the logs |
+| A `job_attempts` table | Full history in SQL | Another insert and update for every attempt, including successes |
+
+**Revisit if** people regularly need earlier errors.
+
+## 16. An expired lease is lost at once
+
+| Option | For | Against |
+|---|---|---|
+| **Require an unexpired lease for every change** | One simple rule; does not depend on when the reaper runs | A job that finishes during a long outage runs again |
+| Allow changes until the reaper takes the job | Fewer repeated runs | Ownership depends on timing |
+
+This replaces the Phase 1 design, which allowed a late finish.
+
+## 17. A failed save is retried until the lease ends
+
+| Option | For | Against |
+|---|---|---|
+| **Keep trying, then check whether it was saved** | A short outage does not repeat work | The thread waits meanwhile |
+| Give up at once | Simple | Every connection problem repeats a job |
+| Keep the result in memory and move on | The thread stays busy | Results pile up, and a crash loses them |

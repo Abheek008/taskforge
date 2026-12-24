@@ -113,4 +113,21 @@ NewJob new_job_from_json(nlohmann::json body) {
     return job;
 }
 
+int extra_attempts_from_json(const nlohmann::json& body) {
+    if (!body.is_object()) {
+        throw InvalidJob("body", "must be a JSON object");
+    }
+    int extra_attempts = 5;
+    for (const auto& [field, value] : body.items()) {
+        if (field != "extra_attempts") {
+            throw UnknownField(field);
+        }
+        extra_attempts = read_integer<int>(field, value);
+    }
+    if (extra_attempts < 1 || extra_attempts > 100) {
+        throw InvalidJob("extra_attempts", "must be between 1 and 100");
+    }
+    return extra_attempts;
+}
+
 }  // namespace taskforge

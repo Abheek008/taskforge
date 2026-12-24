@@ -108,12 +108,10 @@ std::string storable_text(const std::string& text) {
     return clean;
 }
 
-const std::string& owner_of(const Job& claimed) {
-    if (!claimed.lease_owner) {
-        throw std::invalid_argument("job was not returned by claim()");
-    }
-    return *claimed.lease_owner;
-}
+// Every change to a claimed job uses this condition, with the claim as $1 to $3.
+const std::string claim_is_current =
+    " WHERE id = $1 AND lease_owner = $2 AND attempts = $3"
+    " AND status = 'running' AND lease_until > now() ";
 
 std::optional<std::int64_t> optional_id(const pqxx::result& rows) {
     if (rows.empty()) {
@@ -195,19 +193,55 @@ std::vector<Job> JobRepository::claim(const ClaimRequest& request) {
     return jobs;
 }
 
-bool JobRepository::complete(const Job& claimed) {
+Claim claim_of(const Job& claimed) {
+    if (!claimed.lease_owner) {
+        throw std::invalid_argument("job was not returned by claim()");
+    }
+    return {.job_id = claimed.id, .worker_id = *claimed.lease_owner, .attempt = claimed.attempts};
+}
+
+std::vector<Claim> JobRepository::renew(const std::vector<Claim>& claims,
+                                        std::chrono::milliseconds lease) {
+    std::vector<std::int64_t> ids;
+    std::vector<std::string> workers;
+    std::vector<int> attempts;
+    for (const auto& claim : claims) {
+        ids.push_back(claim.job_id);
+        workers.push_back(claim.worker_id);
+        attempts.push_back(claim.attempt);
+    }
+    const auto rows = tx_.exec(
+        R"(
+            UPDATE jobs
+            SET lease_until = now() + $4 * interval '1 ms', heartbeat_at = now()
+            FROM unnest($1::bigint[], $2::text[], $3::int[]) AS held (job_id, worker_id, attempt)
+            WHERE id = job_id AND lease_owner = worker_id AND attempts = attempt
+              AND status = 'running' AND lease_until > now()
+            RETURNING id, lease_owner, attempts
+        )",
+        // tx_ tells libpqxx the encoding, which it needs for an array of text.
+        pqxx::params{tx_, ids, workers, attempts, static_cast<std::int64_t>(lease.count())});
+    std::vector<Claim> renewed;
+    for (const auto& row : rows) {
+        renewed.push_back({.job_id = row[0].as<std::int64_t>(),
+                           .worker_id = row[1].as<std::string>(),
+                           .attempt = row[2].as<int>()});
+    }
+    return renewed;
+}
+
+bool JobRepository::complete(const Claim& claim) {
     const auto result = tx_.exec(
         R"(
             UPDATE jobs
             SET status = 'done', completed_at = now(), updated_at = now(),
                 lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
-            WHERE id = $1 AND lease_owner = $2 AND attempts = $3 AND status = 'running'
-        )",
-        pqxx::params{claimed.id, owner_of(claimed), claimed.attempts});
+        )" + claim_is_current,
+        pqxx::params{claim.job_id, claim.worker_id, claim.attempt});
     return result.affected_rows() == 1;
 }
 
-std::optional<JobStatus> JobRepository::fail(const Job& claimed, const Failure& failure) {
+std::optional<JobStatus> JobRepository::fail(const Claim& claim, const Failure& failure) {
     const auto rows = tx_.exec(
         R"(
             UPDATE jobs
@@ -218,16 +252,109 @@ std::optional<JobStatus> JobRepository::fail(const Job& claimed, const Failure& 
                 last_error   = left($6, 4096),
                 updated_at   = now(),
                 lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
-            WHERE id = $1 AND lease_owner = $2 AND attempts = $3 AND status = 'running'
-            RETURNING status
-        )",
-        pqxx::params{claimed.id, owner_of(claimed), claimed.attempts, failure.permanent,
+        )" + claim_is_current + "RETURNING status",
+        pqxx::params{claim.job_id, claim.worker_id, claim.attempt, failure.permanent,
                      static_cast<std::int64_t>(failure.retry_delay.count()),
                      storable_text(failure.error)});
     if (rows.empty()) {
         return std::nullopt;
     }
     return parse_job_status(rows.one_field().as<std::string>());
+}
+
+bool JobRepository::release(const Claim& claim) {
+    const auto result = tx_.exec(
+        R"(
+            UPDATE jobs
+            SET status = 'pending', max_attempts = max_attempts + 1, run_at = now(),
+                updated_at = now(),
+                lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
+        )" + claim_is_current,
+        pqxx::params{claim.job_id, claim.worker_id, claim.attempt});
+    return result.affected_rows() == 1;
+}
+
+bool JobRepository::retry_dead(std::int64_t id, int extra_attempts) {
+    // last_error stays, as a record of why the job died.
+    const auto result = tx_.exec(
+        R"(
+            UPDATE jobs
+            SET status = 'pending', max_attempts = attempts + $2, run_at = now(),
+                completed_at = NULL, updated_at = now()
+            WHERE id = $1 AND status = 'dead'
+        )",
+        pqxx::params{id, extra_attempts});
+    return result.affected_rows() == 1;
+}
+
+std::vector<ReapedJob> JobRepository::reap(int limit, const BackoffPolicy& backoff) {
+    // The same waits as random_backoff(), worked out by the database because
+    // each row has its own attempt number.
+    const auto rows = tx_.exec(
+        R"(
+            WITH expired AS (
+                SELECT id AS expired_id
+                FROM jobs
+                WHERE status = 'running' AND lease_until <= now()
+                ORDER BY lease_until
+                LIMIT $1
+                FOR UPDATE SKIP LOCKED
+            )
+            UPDATE jobs
+            SET status       = CASE WHEN attempts >= max_attempts THEN 'dead' ELSE 'pending' END,
+                completed_at = CASE WHEN attempts >= max_attempts THEN now() END,
+                run_at       = CASE WHEN attempts >= max_attempts THEN run_at
+                                    ELSE now() + random() * interval '1 ms' *
+                                         least($3::float8, $2::float8 * power(2, least(attempts, 40))) END,
+                last_error   = 'lease expired; the worker ' || lease_owner || ' stopped responding',
+                updated_at   = now(),
+                lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
+            FROM expired
+            WHERE id = expired_id
+            RETURNING id, queue, type, status, attempts
+        )",
+        pqxx::params{limit, static_cast<std::int64_t>(backoff.base.count()),
+                     static_cast<std::int64_t>(backoff.cap.count())});
+    std::vector<ReapedJob> reaped;
+    for (const auto& row : rows) {
+        reaped.push_back({.id = row[0].as<std::int64_t>(),
+                          .queue = row[1].as<std::string>(),
+                          .type = row[2].as<std::string>(),
+                          .status = parse_job_status(row[3].as<std::string>()).value(),
+                          .attempts = row[4].as<int>()});
+    }
+    return reaped;
+}
+
+std::vector<QueueStats> JobRepository::queue_stats() {
+    // Done jobs are left out: there can be millions, and no index covers them.
+    // One branch per status lets each use its own partial index.
+    const auto rows = tx_.exec(R"(
+        SELECT queue,
+               coalesce(sum(jobs) FILTER (WHERE status = 'pending'), 0)::bigint,
+               coalesce(sum(jobs) FILTER (WHERE status = 'running'), 0)::bigint,
+               coalesce(sum(jobs) FILTER (WHERE status = 'dead'), 0)::bigint,
+               coalesce(extract(epoch FROM now() - min(oldest_due)), 0)::float8
+        FROM (
+            SELECT queue, 'pending' AS status, count(*) AS jobs,
+                   min(run_at) FILTER (WHERE run_at <= now()) AS oldest_due
+            FROM jobs WHERE status = 'pending' GROUP BY queue
+            UNION ALL
+            SELECT queue, 'running', count(*), NULL FROM jobs WHERE status = 'running' GROUP BY queue
+            UNION ALL
+            SELECT queue, 'dead', count(*), NULL FROM jobs WHERE status = 'dead' GROUP BY queue
+        ) AS counts
+        GROUP BY queue
+    )");
+    std::vector<QueueStats> stats;
+    for (const auto& row : rows) {
+        stats.push_back({.queue = row[0].as<std::string>(),
+                         .pending = row[1].as<std::int64_t>(),
+                         .running = row[2].as<std::int64_t>(),
+                         .dead = row[3].as<std::int64_t>(),
+                         .oldest_due_seconds = row[4].as<double>()});
+    }
+    return stats;
 }
 
 }  // namespace taskforge

@@ -1,0 +1,89 @@
+# Bugs found
+
+Real defects found while building TaskForge, newest first. "Actual" is what was observed, not a guess. Each has a test that fails without its fix, unless noted.
+
+## 9. A crash test ran out of workers and blamed the queue
+
+- **Failure scenario:** `NoJobIsLostUnderRandomKillsAndOutages` on GitHub's slower machines. A worker process was still starting when the simulated outage began.
+- **Expected:** All 1,500 jobs finish in time.
+- **Actual:** 1,369 were done when the time ran out. None were lost; the rest were still waiting.
+- **Root cause:** A worker that cannot connect when it starts exits, by design. The test never started it again, so one worker of three did the remaining work.
+- **Fix:** The test restarts ended workers, as a supervisor would, and now always starts one during an outage. The README says that workers need a supervisor.
+- **Regression test:** The test itself.
+- **How it was found:** CI. It had passed on a faster machine every time.
+
+## 8. An old handler stopped lease renewal for the job's new attempt
+
+- **Failure scenario:** A job loses its lease while its handler is still running. Another thread in the *same* process claims it again. Then the first handler returns.
+- **Expected:** The second attempt keeps its lease and finishes.
+- **Actual:** Its lease expired, its result was discarded, and the job needed a third attempt.
+- **Root cause:** The heartbeat kept held jobs in a map keyed by job ID. The second attempt overwrote the first one's entry, and the first handler then removed it.
+- **Fix:** The map and the renew query use the whole claim: job, worker and attempt.
+- **Regression test:** `LeasedWorkerTest.LateHandlerDoesNotStopRenewalForNewAttempt`
+- **How it was found:** Reviewing the code for gaps after every test had passed.
+
+## 7. A finished job was lost to its worker by a short database outage
+
+- **Failure scenario:** A handler succeeds, and the database connection drops before the result is saved.
+- **Expected:** The result is saved once the database is back, while the lease is still valid.
+- **Actual:** In Phase 2 the worker logged an error and moved on. The job stayed in `running` for ever.
+- **Root cause:** The result was sent once, and nothing recovered running jobs.
+- **Fix:** The worker keeps trying until the lease ends. If an earlier try may have been saved, it reads the job to find out. After that, the reaper recovers the job.
+- **Regression tests:** `LeasedWorkerTest.ResultIsSavedAfterShortOutage`, `LeasedWorkerTest.SavedResultIsRecognisedWhenReplyIsLost`
+- **How it was found:** Known and documented as a Phase 2 limit.
+
+## 6. A nested request crashed the API process
+
+- **Failure scenario:** A client posts a payload with 100,000 nested brackets, well under the size limit.
+- **Expected:** 400 with a clear error.
+- **Actual:** The process ended with a bus error.
+- **Root cause:** The payload was copied before its depth was checked. Copying JSON recurses once per level and overflowed the stack.
+- **Fix:** Move the payload instead of copying it, and check its depth first.
+- **Regression tests:** `HttpApiTest.RejectsBadEnqueueRequests`, `NewJobTest.LimitsPayloadDepth`
+- **How it was found:** A test with hostile input.
+
+## 5. The code did not compile with newer GCC and Clang
+
+- **Failure scenario:** Building on Linux, or any program that writes `{.workers = 4}`.
+- **Expected:** A clean build.
+- **Actual:** `missing initializer for member 'database_url'`, which is an error in our build.
+- **Root cause:** Some fields had no default. Apple's Clang does not warn about that.
+- **Fix:** Every field that may be left out has a default.
+- **Regression test:** The Linux jobs in CI.
+
+## 4. A test blamed the worker for its own open transaction
+
+- **Failure scenario:** `HoldsNoTransactionWhileHandlerRuns` under load.
+- **Expected:** It passes when the worker holds no transaction.
+- **Actual:** It failed now and then.
+- **Root cause:** It counted every open transaction in the database, including the test's own.
+- **Fix:** Give the worker's connections a name and count only those. When the reaper arrived, the test also had to allow for its brief transactions.
+- **Regression test:** The test itself; it still catches a transaction left open on purpose.
+
+## 3. Resetting `attempts` on a manual retry would break fencing
+
+- **Failure scenario:** A job dies, someone retries it, and the same worker claims it again. Then the old result arrives.
+- **Expected:** The old result is refused.
+- **Actual:** In an SQL trial of the original design it was accepted, because worker and attempt number were the same twice.
+- **Root cause:** The fencing token was not unique once `attempts` went back to zero.
+- **Fix:** `attempts` never goes down. A retry raises `max_attempts` instead.
+- **Regression test:** `ReaperTest.OldClaimStaysInvalidAfterManualRetry`
+- **How it was found:** Trying the design in SQL before writing any C++.
+
+## 2. The specified idempotent insert was rejected by PostgreSQL
+
+- **Failure scenario:** Any enqueue using `ON CONFLICT (queue, idempotency_key)`.
+- **Expected:** A duplicate is ignored.
+- **Actual:** `there is no unique or exclusion constraint matching the ON CONFLICT specification`.
+- **Root cause:** The unique index is partial, and the statement must repeat its `WHERE` clause.
+- **Fix:** Add `WHERE idempotency_key IS NOT NULL`.
+- **Regression tests:** `EnqueueTest.DuplicateKeyReturnsFirstJobUnchanged`, `EnqueueTest.ConcurrentDuplicatesCreateOneJob`
+
+## 1. CMake could not find libpq on some Macs
+
+- **Failure scenario:** Configuring on a Mac where Homebrew's `libpq` is the only copy.
+- **Expected:** It configures.
+- **Actual:** `Could NOT find PostgreSQL (missing: PostgreSQL_LIBRARY)`.
+- **Root cause:** Homebrew does not link `libpq` into the usual search path. Another PostgreSQL install hid the problem.
+- **Fix:** Ask Homebrew where it is.
+- **Regression test:** None automated. It was checked once by hiding the other copies. The macOS job in CI builds on a fresh machine.

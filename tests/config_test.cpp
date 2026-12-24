@@ -48,11 +48,20 @@ TEST(ConfigTest, HasWorkerDefaults) {
 
 TEST(ConfigTest, ReadsWorkerSettings) {
     const auto config = load_with({{"TASKFORGE_QUEUE", "email"}, {"TASKFORGE_WORKERS", "8"},
-                                   {"TASKFORGE_POLL_MS", "50"}, {"TASKFORGE_LEASE_MS", "5000"}});
+                                   {"TASKFORGE_POLL_MS", "50"}, {"TASKFORGE_LEASE_MS", "5000"},
+                                   {"TASKFORGE_HEARTBEAT_MS", "1000"}});
     EXPECT_EQ(config.queue, "email");
     EXPECT_EQ(config.workers, 8);
     EXPECT_EQ(config.poll_interval, std::chrono::milliseconds{50});
     EXPECT_EQ(config.lease, std::chrono::seconds{5});
+}
+
+TEST(ConfigTest, RejectsSettingsThatContradictEachOther) {
+    EXPECT_NO_THROW(load_with({{"TASKFORGE_LEASE_MS", "3000"}, {"TASKFORGE_HEARTBEAT_MS", "1000"}}));
+    EXPECT_THROW(load_with({{"TASKFORGE_LEASE_MS", "3000"}, {"TASKFORGE_HEARTBEAT_MS", "1001"}}),
+                 taskforge::ConfigError);
+    EXPECT_THROW(load_with({{"TASKFORGE_BACKOFF_BASE_MS", "500"}, {"TASKFORGE_BACKOFF_CAP_MS", "499"}}),
+                 taskforge::ConfigError);
 }
 
 TEST(ConfigTest, RejectsBadNumbers) {

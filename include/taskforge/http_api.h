@@ -4,6 +4,7 @@
 #include <string>
 
 #include "taskforge/job_service.h"
+#include "taskforge/metrics.h"
 
 namespace taskforge {
 
@@ -12,7 +13,8 @@ namespace taskforge {
 class HttpApi {
 public:
     // `threads` is how many requests can be handled at once.
-    HttpApi(JobService& service, int threads);
+    HttpApi(JobService& service, int threads,
+            std::shared_ptr<Metrics> metrics = std::make_shared<Metrics>());
     ~HttpApi();  // calls stop()
 
     HttpApi(const HttpApi&) = delete;

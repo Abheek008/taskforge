@@ -52,7 +52,20 @@ FetchContent_Declare(httplib
     SYSTEM
 )
 
-FetchContent_MakeAvailable(libpqxx nlohmann_json spdlog httplib)
+# Only the core library. cpp-httplib serves /metrics, so the bundled web server
+# and the push client are not needed.
+set(ENABLE_PULL OFF CACHE BOOL "" FORCE)
+set(ENABLE_PUSH OFF CACHE BOOL "" FORCE)
+set(ENABLE_COMPRESSION OFF CACHE BOOL "" FORCE)
+set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+set(GENERATE_PKGCONFIG OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(prometheus_cpp
+    URL https://github.com/jupp0r/prometheus-cpp/archive/refs/tags/v1.3.0.tar.gz
+    URL_HASH SHA256=ac6e958405a29fbbea9db70b00fa3c420e16ad32e1baf941ab233ba031dd72ee
+    SYSTEM
+)
+
+FetchContent_MakeAvailable(libpqxx nlohmann_json spdlog httplib prometheus_cpp)
 
 if(BUILD_TESTING)
     FetchContent_Declare(googletest

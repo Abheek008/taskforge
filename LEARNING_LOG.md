@@ -219,3 +219,48 @@ _Write the answers, and anything that surprised you, in your own words._
 ### My notes
 
 _Write the answers, and anything that surprised you, in your own words._
+
+## Phase 3: reliability
+
+### What changed
+
+| Failure | What handles it |
+|---|---|
+| Worker process killed | Its lease expires and a reaper returns the job |
+| Worker stalls, then wakes up | Fencing refuses its late result |
+| Long job | A heartbeat renews the lease every 10 seconds |
+| Handler hangs | Renewal stops after 15 minutes, so another worker takes over |
+| Outside service is down | Retries with growing, random waits |
+| Job can never succeed | It becomes dead, with its error, and can be retried by hand |
+| Deploy | Jobs finish, or are handed back, before a deadline |
+| Database goes away briefly | Workers reconnect and still save finished results |
+
+### Concepts
+
+- **Leases.** You cannot tell a dead worker from a slow one. A lease avoids the question: whoever does not renew in time loses the job, dead or not.
+- **Fencing token.** `attempts` goes up on every claim and never down. A write must carry the current number, so an old claim can never pass for a new one.
+- **Two clocks.** PostgreSQL's clock decides who owns a job. The worker's own clock only makes it give up early, never late.
+- **Why random waits.** Without jitter, jobs that failed together retry together. "Full" jitter picks anywhere from zero to the limit.
+- **Unknown outcome.** If the connection drops during a commit, the result may or may not be saved. The worker reads the job: `done` with its own attempt number can only be its own work.
+- **Cooperative cancellation.** C++ cannot safely kill a thread, so a handler must check. One that refuses is left behind when the process exits.
+- **Safe handover.** At shutdown, a job is handed back only once its handler has stopped. Otherwise two copies could run at once.
+- **At-least-once, shown.** One test crashes a worker after its effect but before saving. The unprotected effect happens twice and the protected one once.
+- **Metric labels.** Every new label value uses memory for ever, so job IDs and client-chosen types are never labels.
+
+### The bug worth telling
+
+Every test passed, and then reading the heartbeat code again showed a gap. It tracked jobs by ID, but one process can hold *two* claims on the same job: an old one whose handler is still running, and a new one. When the old handler returned, it stopped renewals for the new one. The test was written first and failed; the fix was to track the whole claim. See `BUGS_FOUND.md`, number 8.
+
+### Questions
+
+1. A worker is paused for 60 seconds and then continues. Describe everything that happens to its job.
+2. Why is checking `lease_owner` without `attempts` not enough? Without `lease_until`?
+3. Why must the heartbeat be much shorter than the lease?
+4. Where exactly can a crash cause a repeated effect? What would a handler do about it?
+5. Two reapers find the same expired job. What happens?
+6. Why does a clean shutdown raise `max_attempts` instead of lowering `attempts`?
+7. The database is down for 20 seconds. What happens to a job that finished in second 5? What if it is down for 60?
+
+### My notes
+
+_Write the answers, and anything that surprised you, in your own words._

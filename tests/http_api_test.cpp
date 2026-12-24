@@ -70,7 +70,7 @@ protected:
             return;
         }
         server_ = std::make_unique<TestApi>(taskforge::PoolOptions{
-            .database_url = connection_string(), .statement_timeout = 1s});
+            .database_url = connection_string(), .statement_timeout = 3s});
     }
 
     // The server must go before the database it uses.
@@ -79,6 +79,12 @@ protected:
     Reply get(const std::string& path) const { return ::get(server_->port, path); }
     Reply post(const json& body) const { return ::post(server_->port, body.dump()); }
     int port() const { return server_->port; }
+
+    Reply retry(const std::string& id, const std::string& body,
+                const std::string& type = "application/json") const {
+        httplib::Client client("127.0.0.1", port());
+        return to_reply(client.Post("/v1/jobs/" + id + "/retry", body, type));
+    }
 
     void execute(const std::string& sql) const {
         auto connection = connect();
@@ -242,6 +248,36 @@ TEST_F(HttpApiTest, RejectsBadListRequests) {
         EXPECT_EQ(reply.status, 400) << query;
         EXPECT_EQ(reply.field(), field) << query;
     }
+}
+
+TEST_F(HttpApiTest, RetriesDeadJob) {
+    execute("INSERT INTO jobs (type, status, attempts, max_attempts, completed_at, last_error) "
+            "VALUES ('t', 'dead', 3, 3, now(), 'service was down')");
+    const auto dead = get("/v1/jobs/1");
+    EXPECT_EQ(dead.body["status"], "dead");
+    EXPECT_EQ(dead.body["last_error"], "service was down");
+    EXPECT_FALSE(dead.body["completed_at"].is_null());
+
+    const auto retried = retry("1", R"({"extra_attempts": 2})");
+    EXPECT_EQ(retried.status, 200);
+    EXPECT_EQ(retried.body["status"], "pending");
+    EXPECT_EQ(retried.body["attempts"], 3) << "attempts must never go down";
+    EXPECT_EQ(retried.body["max_attempts"], 5);
+    EXPECT_EQ(retried.body["last_error"], "service was down");
+    EXPECT_TRUE(retried.body["completed_at"].is_null());
+
+    const auto again = retry("1", "{}");
+    EXPECT_EQ(again.status, 409);
+    EXPECT_EQ(again.code(), "not_dead");
+}
+
+TEST_F(HttpApiTest, RejectsBadRetryRequests) {
+    EXPECT_EQ(retry("1", "{}").status, 404);
+    EXPECT_EQ(retry("x", "{}").status, 404);
+    EXPECT_EQ(retry("1", "{}", "text/plain").status, 415);
+    EXPECT_EQ(retry("1", R"({"extra_attempts": 0})").field(), "extra_attempts");
+    EXPECT_EQ(retry("1", R"({"extra_attempts": 101})").field(), "extra_attempts");
+    EXPECT_EQ(retry("1", R"({"attempts": 1})").code(), "unknown_field");
 }
 
 TEST_F(HttpApiTest, ReportsHealthAndReadiness) {

@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <utility>
 
+#include "taskforge/connection.h"
+
 namespace taskforge {
 
 ConnectionPool::ConnectionPool(PoolOptions options)
@@ -30,9 +32,8 @@ ConnectionPool::Borrowed ConnectionPool::acquire() {
 
     // Connecting is slow, so do it without holding the lock.
     try {
-        auto connection = std::make_unique<pqxx::connection>(options_.database_url);
-        pqxx::nontransaction(*connection).exec(
-            "SET statement_timeout = " + std::to_string(options_.statement_timeout.count()));
+        auto connection = std::make_unique<pqxx::connection>(
+            connect(options_.database_url, options_.statement_timeout));
         return Borrowed(*this, std::move(connection), false);
     } catch (...) {
         give_back(nullptr);

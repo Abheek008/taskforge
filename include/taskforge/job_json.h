@@ -24,6 +24,10 @@ nlohmann::json job_to_json(const Job& job);
 // overflows the stack, and this function rejects it without copying.
 NewJob new_job_from_json(nlohmann::json body);
 
+// Reads the body of a retry request, which may be empty JSON. Returns the
+// number of extra attempts. Throws InvalidJob or UnknownField.
+int extra_attempts_from_json(const nlohmann::json& body);
+
 std::string format_timestamp(Timestamp time);
 
 }  // namespace taskforge

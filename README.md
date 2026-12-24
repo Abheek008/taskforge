@@ -12,9 +12,12 @@ A durable background job queue built with C++20 and PostgreSQL. A job can be add
 | Schema, migrations, test databases | Done |
 | Job model and transactional enqueue | Done |
 | Concurrent job claiming | Done |
-| Worker pool, handlers, fixed-delay retries | Done |
+| Worker pool and handlers | Done |
 | REST API: enqueue, status, list, health | Done |
-| Heartbeats, backoff, crash recovery, dead-job retry, metrics | Planned |
+| Leases, heartbeats, fencing, crash recovery | Done |
+| Retries with backoff and jitter, dead jobs, graceful shutdown | Done |
+| Prometheus metrics, structured logs | Done |
+| Benchmarks | Planned |
 
 ## Enqueue a job
 
@@ -48,9 +51,20 @@ pool.start();
 pool.stop();  // finishes running jobs first
 ```
 
-A handler returns `Success`, `Retry` or `Permanent`; an exception counts as `Retry`. **A job can run more than once, so its effects must be safe to repeat.**
+A handler returns `Success`, `Retry`, `Permanent` or `Cancelled`; an exception counts as `Retry`. One that takes more than a few seconds should check `context.cancelled()` and return `Cancelled` when it is true.
 
-**Current limit:** if a worker process dies while running a job, that job stays in `running`. Crash recovery is planned.
+To build your own worker program, `run_worker_process()` in `taskforge/worker_process.h` also handles signals, logging and metrics.
+
+## What TaskForge guarantees
+
+- **At-least-once.** Once an enqueue commits, the job is kept until it is done or dead, and it may run more than once.
+- **Not exactly-once.** If a worker sends an email and dies before saving the result, the job runs again and sends it again. No queue can prevent that for an outside system.
+- **So handlers must be idempotent.** Give the outside service a stable key such as `job-<id>`, or record the effect in a table keyed by job ID, in the same transaction as the effect.
+- **An idempotency key stops duplicate *jobs*,** not repeated runs of one job.
+- **Fencing protects the job's row.** A worker that lost its lease cannot change the job, but nothing can undo an email it already sent.
+- **Failures are kept.** A job that runs out of attempts becomes `dead`, with its last error, and can be retried through the API.
+
+This assumes PostgreSQL keeps what it committed, and that at least one worker is running.
 
 ## Setup
 
@@ -127,7 +141,19 @@ To run a worker until you press Ctrl-C:
 | `TASKFORGE_QUEUE` | `default` | Queue to serve |
 | `TASKFORGE_WORKERS` | 4 | Threads, 1 to 64, each with one connection |
 | `TASKFORGE_POLL_MS` | 500 | Wait between checks when the queue is empty |
-| `TASKFORGE_LEASE_MS` | 30000 | Lease recorded on each claim |
+| `TASKFORGE_LEASE_MS` | 30000 | How long a job stays with a worker that has gone silent |
+| `TASKFORGE_HEARTBEAT_MS` | 10000 | Time between renewals, at most a third of the lease |
+| `TASKFORGE_REAP_MS` | 5000 | Time between searches for expired leases |
+| `TASKFORGE_MAX_RUNTIME_MS` | 900000 | After this, a job is no longer renewed |
+| `TASKFORGE_BACKOFF_BASE_MS` | 1000 | Retry wait: random, up to base × 2^attempt |
+| `TASKFORGE_BACKOFF_CAP_MS` | 300000 | Longest retry wait |
+| `TASKFORGE_SHUTDOWN_MS` | 25000 | Time allowed for running jobs on shutdown |
+| `TASKFORGE_METRICS_PORT` | 9091 | Serves `/metrics` and `/healthz`; 0 turns it off |
+| `TASKFORGE_LOG_LEVEL` | `info` | `debug`, `info`, `warning` or `error` |
+
+A second worker on the same machine needs its own `TASKFORGE_METRICS_PORT`.
+
+A running worker reconnects after a database outage, but one that cannot connect when it *starts* prints the reason and exits. Run workers under something that restarts them, such as systemd or Docker's restart policy.
 
 ### Use the REST API
 
@@ -167,6 +193,12 @@ ctest --preset debug
 
 Each database test creates its own database on the server named by `TASKFORGE_TEST_DB` and drops it afterwards. It never touches your development data. Without that setting, database tests are skipped; `TASKFORGE_REQUIRE_DB=1` makes them fail instead. A test that is killed can leave a `taskforge_test_...` database behind, which is safe to drop.
 
+To kill workers and PostgreSQL itself while jobs are being posted (it uses its own container):
+
+```bash
+tests/chaos/run.sh
+```
+
 | Preset | Use |
 |---|---|
 | `debug` | Everyday work |
@@ -192,6 +224,7 @@ cmake --preset debug -DPostgreSQL_ROOT=/path/to/libpq
 - [REST API](docs/API.md)
 - [Testing](docs/TESTING.md)
 - [Decisions](docs/DECISIONS.md)
+- [Bugs found](BUGS_FOUND.md)
 - [Learning log](LEARNING_LOG.md)
 
 ## Licence

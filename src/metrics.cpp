@@ -114,6 +114,19 @@ void Metrics::heartbeat_failed() {
     impl_->heartbeat_failures.Increment();
 }
 
+void Metrics::declare(const std::string& queue, const std::vector<std::string>& types) {
+    for (auto* family : {&impl_->retries, &impl_->dead, &impl_->given_back, &impl_->discarded}) {
+        family->Add({{"queue", queue}});
+    }
+    for (const auto status : {JobStatus::Pending, JobStatus::Dead}) {
+        impl_->expired.Add({{"queue", queue}, {"now", std::string(to_string(status))}});
+    }
+    for (const auto& type : types) {
+        impl_->completed.Add({{"queue", queue}, {"type", type}});
+        impl_->failures.Add({{"queue", queue}, {"type", type}});
+    }
+}
+
 void Metrics::set_worker_slots(int count) {
     impl_->slots.Set(count);
 }

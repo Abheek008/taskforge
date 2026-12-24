@@ -37,6 +37,10 @@ public:
     void lease_expired(const ReapedJob& job);
     void heartbeat_failed();
 
+    // Publishes a worker's counters at zero. Prometheus measures increases, so
+    // it would miss the first event of a counter that only appears with it.
+    void declare(const std::string& queue, const std::vector<std::string>& types);
+
     void set_worker_slots(int count);
     void set_overdue_handlers(int count);
     void set_queue_stats(const std::vector<QueueStats>& stats);

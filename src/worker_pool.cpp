@@ -20,6 +20,7 @@ namespace {
 using namespace std::chrono_literals;
 
 constexpr auto reconnect_delay = 1s;
+constexpr const char* unknown_type = "unknown";  // in metrics
 // Keeps many workers from flooding a database that is trying to recover.
 constexpr std::chrono::milliseconds min_save_retry_delay = 100ms;
 
@@ -61,9 +62,13 @@ WorkerPool::WorkerPool(WorkerOptions options, HandlerRegistry handlers,
                     .worker_id = id_,
                     .reap_interval = options_.reap_interval,
                     .backoff = options_.backoff},
-                   metrics_) {
+                   metrics_),
+      listener_(options_.database_url, options_.queue, [this] { wake(); }) {
     if (options_.workers < 1) {
         throw std::invalid_argument("a worker pool needs at least one worker");
+    }
+    if (options_.fair_every < 0) {
+        throw std::invalid_argument("fair_every must not be negative");
     }
 }
 
@@ -85,6 +90,9 @@ void WorkerPool::start() {
     }
     heartbeats_.start();
     maintenance_.start();
+    if (options_.listen) {
+        listener_.start();
+    }
     for (auto& connection : connections) {
         {
             const std::lock_guard lock(mutex_);
@@ -92,6 +100,9 @@ void WorkerPool::start() {
         }
         threads_.emplace_back(&WorkerPool::work, this, std::move(connection));
     }
+    auto types = handlers_.types();
+    types.push_back(unknown_type);
+    metrics_->declare(options_.queue, types);
     metrics_->set_worker_slots(options_.workers);
     log_event(spdlog::level::info, "worker_started",
               {{"worker_id", id_}, {"queue", options_.queue}, {"threads", options_.workers}});
@@ -104,12 +115,14 @@ bool WorkerPool::stop(std::chrono::milliseconds grace) {
         stopping_ = true;
     }
     stop_requested_.notify_all();
+    job_announced_.notify_all();
 
     bool finished = wait_for_workers(now + grace * 4 / 5);
     if (!finished) {
         heartbeats_.cancel_all(CancelReason::Shutdown);
         finished = wait_for_workers(now + grace);
     }
+    listener_.stop();
     maintenance_.stop();
     heartbeats_.stop();  // last, so that running jobs keep their leases until now
     if (!finished) {
@@ -146,6 +159,24 @@ void WorkerPool::pause(std::chrono::milliseconds duration) {
     stop_requested_.wait_for(lock, with_jitter(duration), [this] { return stopping_; });
 }
 
+void WorkerPool::wait_for_job() {
+    std::unique_lock lock(mutex_);
+    job_announced_.wait_for(lock, with_jitter(options_.poll_interval),
+                            [this] { return stopping_ || wake_ups_ > 0; });
+    if (wake_ups_ > 0) {
+        --wake_ups_;
+    }
+}
+
+void WorkerPool::wake() {
+    {
+        const std::lock_guard lock(mutex_);
+        // More than one for each thread would only cause empty claims.
+        wake_ups_ = std::min(wake_ups_ + 1, options_.workers);
+    }
+    job_announced_.notify_one();
+}
+
 void WorkerPool::work(pqxx::connection first_connection) {
     std::optional<pqxx::connection> connection(std::move(first_connection));
     while (!stopping()) {
@@ -155,7 +186,7 @@ void WorkerPool::work(pqxx::connection first_connection) {
                 log_event(spdlog::level::info, "worker_reconnected", {{"worker_id", id_}});
             }
             if (!run_next(*connection)) {
-                pause(options_.poll_interval);
+                wait_for_job();
             }
         } catch (const std::exception& error) {
             // Handler errors never get here, so this is a database problem.
@@ -172,18 +203,38 @@ void WorkerPool::work(pqxx::connection first_connection) {
     worker_finished_.notify_all();
 }
 
+// Returns one job, or none if none is due.
+std::vector<Job> WorkerPool::claim_one(pqxx::connection& connection) {
+    ClaimRequest request{.queue = options_.queue, .worker_id = id_, .limit = 1, .lease = options_.lease};
+    const auto fair_every = static_cast<unsigned>(options_.fair_every);
+    if (fair_every != 0 && ++claims_ % fair_every == 0) {
+        request.order = ClaimOrder::LongestDue;
+    }
+
+    pqxx::work tx(connection);
+    JobRepository repository(tx);
+    auto claimed = repository.claim(request);
+    if (claimed.empty() && request.order == ClaimOrder::LongestDue) {
+        // Another worker may have taken that very job. Others can still be due.
+        request.order = ClaimOrder::Priority;
+        claimed = repository.claim(request);
+    }
+    tx.commit();
+    return claimed;
+}
+
 // Runs one job. Returns false if none was available.
 bool WorkerPool::run_next(pqxx::connection& connection) {
     const auto claimed_at = Cancellation::Clock::now();
-    std::vector<Job> claimed;
-    {
-        pqxx::work tx(connection);
-        claimed = JobRepository(tx).claim(
-            {.queue = options_.queue, .worker_id = id_, .limit = 1, .lease = options_.lease});
-        tx.commit();
-    }
+    const std::vector<Job> claimed = claim_one(connection);
     if (claimed.empty()) {
         return false;
+    }
+    // PostgreSQL merges equal notifications from one transaction, so a hundred
+    // new jobs can arrive as one. Where there was a job there may be more, so
+    // each worker that finds one wakes another.
+    if (options_.listen) {
+        wake();
     }
     const Job& job = claimed.front();
     auto hold = heartbeats_.hold(job, claimed_at);
@@ -312,7 +363,7 @@ void WorkerPool::report(const Job& job, const std::optional<Failure>& failure, b
 
 // Clients choose job types, so only registered ones may become label values.
 std::string WorkerPool::metric_type(const Job& job) const {
-    return handlers_.find(job.type) != nullptr ? job.type : "unknown";
+    return handlers_.find(job.type) != nullptr ? job.type : unknown_type;
 }
 
 // Returns the job's new status, or nothing if the claim is no longer current.

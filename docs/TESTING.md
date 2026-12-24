@@ -63,6 +63,18 @@ The SQL is the product, so database behaviour is tested against real PostgreSQL 
 
 Crash and signal tests start real processes. Killing a thread would not test the same failure.
 
+## Order and wake-ups
+
+| Area | Test | Expected |
+|---|---|---|
+| Delayed jobs | 50,000 future jobs above one due job | The due job is found by reading under 100 index pages |
+| Delayed jobs | Delay, then a retry, then an expired lease | Each waits for its own time |
+| Fairness | High-priority work that never runs out | Low-priority jobs starve without the rule and finish with it |
+| Wake-ups | Worker that polls once an hour | Starts an announced job at once |
+| Wake-ups | 12 jobs in one transaction, so one notification | Every idle thread wakes |
+| Wake-ups | Listener disconnected when the job is announced | Found after reconnecting |
+| **Wake-ups** | No notification at all | Every job still runs |
+
 ## Idempotent effects
 
 The test handler inserts into `job_effects`, whose primary key is the job ID. After a forced rerun there must be **two executions and one effect**. A second handler without that protection shows the duplicate, which proves the test can detect one.

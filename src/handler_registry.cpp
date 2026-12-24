@@ -17,6 +17,14 @@ void HandlerRegistry::add(const std::string& type, Handler handler) {
     }
 }
 
+std::vector<std::string> HandlerRegistry::types() const {
+    std::vector<std::string> types;
+    for (const auto& [type, handler] : handlers_) {
+        types.push_back(type);
+    }
+    return types;
+}
+
 const Handler* HandlerRegistry::find(const std::string& type) const {
     const auto found = handlers_.find(type);
     return found == handlers_.end() ? nullptr : &found->second;

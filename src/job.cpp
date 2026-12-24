@@ -17,7 +17,7 @@ constexpr std::array<std::pair<JobStatus, std::string_view>, 4> status_names{{
 
 constexpr int max_priority = 1000;
 constexpr int max_attempt_limit = 100;
-constexpr std::chrono::milliseconds max_delay = std::chrono::days{30};
+constexpr std::chrono::milliseconds max_delay = std::chrono::days{366};
 constexpr int max_payload_depth = 64;
 
 bool is_utf8(const std::string& text) {
@@ -147,7 +147,17 @@ void validate(const NewJob& job) {
         throw InvalidJob("max_attempts", "must be between 1 and 100");
     }
     if (job.delay < std::chrono::milliseconds{0} || job.delay > max_delay) {
-        throw InvalidJob("delay_ms", "must be between 0 and 30 days");
+        throw InvalidJob("delay_ms", "must be between 0 and 366 days");
+    }
+    if (job.run_at) {
+        if (job.delay != std::chrono::milliseconds{0}) {
+            throw InvalidJob("run_at", "cannot be combined with a delay");
+        }
+        // Catches mistakes such as a time in the wrong unit. The database's
+        // clock decides when the job actually runs.
+        if (*job.run_at > std::chrono::system_clock::now() + max_delay) {
+            throw InvalidJob("run_at", "must be within 366 days");
+        }
     }
 }
 

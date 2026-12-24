@@ -1,0 +1,12 @@
+# Reads the metrics of TaskForge processes running on this computer, outside
+# Docker. The ports are the defaults, plus one for a second worker.
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: taskforge-api
+    static_configs:
+      - targets: ["host.docker.internal:8080"]
+  - job_name: taskforge-worker
+    static_configs:
+      - targets: ["host.docker.internal:9091", "host.docker.internal:9092"]

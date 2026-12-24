@@ -211,13 +211,26 @@ What happens when:
 ### Claim
 
 ```sql
-WITH claimed AS (
-    SELECT id AS claimed_id
-    FROM jobs
-    WHERE queue = $1 AND status = 'pending' AND run_at <= now()
-    ORDER BY priority DESC, run_at, id
+WITH RECURSIVE levels (level) AS (        -- priorities that have pending jobs, highest first
+    (SELECT priority FROM jobs WHERE queue = $1 AND status = 'pending'
+     ORDER BY priority DESC LIMIT 1)
+    UNION ALL
+    SELECT (SELECT priority FROM jobs
+            WHERE queue = $1 AND status = 'pending' AND priority < level
+            ORDER BY priority DESC LIMIT 1)
+    FROM levels WHERE level IS NOT NULL
+),
+claimed AS (
+    SELECT claimed_id
+    FROM levels CROSS JOIN LATERAL (
+        SELECT id AS claimed_id FROM jobs
+        WHERE queue = $1 AND status = 'pending' AND priority = level AND run_at <= now()
+        ORDER BY run_at, id
+        LIMIT $2
+        FOR UPDATE SKIP LOCKED
+    ) AS due
+    WHERE level IS NOT NULL
     LIMIT $2
-    FOR UPDATE SKIP LOCKED
 )
 UPDATE jobs
 SET status = 'running', attempts = attempts + 1,
@@ -232,7 +245,15 @@ RETURNING ...;  -- every column, read into a Job
 - **Why two workers cannot win the same job:** the row lock allows one claimer at a time. After it commits, the status is `running`; PostgreSQL rechecks the condition on the newest row version, so a later claimer no longer matches.
 - **When locks are released:** at commit, rollback or connection loss. If the worker dies before commit, the job is still pending.
 - **Why leases as well:** a row lock lasts only as long as its transaction. Holding one while a handler runs would tie up a connection and block vacuum. The lock protects the instant of claiming; the lease protects the period of work.
-- **Order:** roughly by priority, then due time. It is not strict FIFO, and `RETURNING` order is not guaranteed, so a batch is sorted in memory.
+- **Order:** roughly by priority, then due time. Locked jobs are skipped, so it is not strict FIFO, and `RETURNING` order is not guaranteed, so a batch is sorted in memory.
+
+- **Why one priority at a time:** the index is ordered by priority, then due time. A plain `ORDER BY priority DESC, run_at` reads every *future* job of a high priority before it reaches a due job of a lower one. With 100,000 such jobs that was 1,092 pages in a trial. Within one priority, the search stops at the first job that is not due, and the same trial read 17. The cost grows with the number of different priorities that have pending jobs, so use a few levels, not hundreds.
+
+### Order and fairness
+
+Jobs run by priority, then due time. Strict priority lets a steady stream of important jobs block the others for ever, so every tenth claim (`TASKFORGE_FAIR_EVERY`) takes the job that has been due longest, at any priority. A low-priority job can therefore wait long, but not for ever, and about 10% of the work goes to the longest-waiting jobs.
+
+That query offers the longest-due job of each priority, and locks only the oldest of them. If another worker takes that one first, the claim falls back to the normal order.
 
 ### Zombies and fencing
 
@@ -379,9 +400,10 @@ Enqueue keys stop duplicate *jobs*. They do not stop one job from *running* twic
 | Worker: claim, run, finish | N, default 4 | One each |
 | Heartbeat | 1 | One |
 | Maintenance: reaper, depth sampling | 1 | One |
+| Listener: waits for announced jobs | 1 | One |
 | HTTP for metrics and health | Small | None |
 
-A worker process therefore uses **N + 2** connections. The API process uses a fixed pool, default 8. A pool request that waits over 2 seconds returns 503, as does a statement that runs over 5 seconds. PostgreSQL allows 100 connections by default, so the total across processes must stay below that.
+A worker process therefore uses **N + 3** connections. The API process uses a fixed pool, default 8. A pool request that waits over 2 seconds returns 503, as does a statement that runs over 5 seconds. PostgreSQL allows 100 connections by default, so the total across processes must stay below that.
 
 A `pqxx::connection` is not thread-safe. Workers own theirs outright; only the API shares, through a mutex-guarded pool that lends each connection to one request at a time.
 
@@ -416,9 +438,21 @@ One handler object is called from several threads, so its own state must be thre
 2. Register it with the heartbeat manager.
 3. Run each handler with no transaction open.
 4. Complete, fail or release, then unregister.
-5. If nothing was claimed, wait for the poll interval (500 ms, with ±20% jitter) or for shutdown.
+5. If nothing was claimed, wait for the poll interval (500 ms, with ±20% jitter), an announced job, or shutdown.
 
 Each thread claims for itself, so a process never holds more than it can run. Claiming several jobs at once would suit very short jobs. It is left until Phase 5 can show whether it helps.
+
+### Wake-ups
+
+Enqueue calls `pg_notify` inside the caller's transaction, so PostgreSQL announces the job only if it commits. A listening worker wakes one idle thread.
+
+**Notifications are only hints.** PostgreSQL does not store them, and any sent while a worker is disconnected are lost. Workers always keep polling, so a lost one costs at most a poll interval. Three details matter:
+
+- PostgreSQL merges equal notifications from one transaction, so a hundred new jobs may arrive as one. Each worker that finds a job therefore wakes one more.
+- An announcement can arrive after a worker finds nothing but before it waits. Wake-ups are counted, so it is not missed.
+- After reconnecting, the listener wakes a worker, in case something was missed.
+
+Delayed jobs and retries are not announced; polling finds them when they are due. LISTEN needs a session of its own, so it does not work through a pooler in transaction mode; set `TASKFORGE_NOTIFY=0` there. Committing a transaction that notifies takes a database-wide lock for a moment, which Phase 5 measures under load.
 
 ### Exceptions
 
@@ -505,6 +539,7 @@ A dead job keeps its last error, number of attempts, and its created, started an
 - `jobs_enqueued_total` covers API requests only. A library call cannot know whether its caller will commit.
 - Enqueue-to-start is `started_at - greatest(created_at, run_at)` on the first attempt only. `created_at` is when the enqueuing transaction *began*, so a long transaction inflates it.
 - Depth is sampled every 15 seconds with one count per status. Each worker process reports the same database-wide value, so dashboards must use `max`, not `sum`.
+- Workers publish their counters at zero when they start. Prometheus measures increases, so it would otherwise miss the first event of each kind.
 - Job IDs are never labels. Workers report unregistered types as `unknown`, so `type` cannot grow without limit. `queue` comes from clients, which is acceptable only while the API is local.
 
 ## 9. Configuration
@@ -519,6 +554,7 @@ Settings come from environment variables, are checked once at start, and stop th
 | `TASKFORGE_API_POOL_SIZE` | 8 |
 | `TASKFORGE_QUEUE`, `TASKFORGE_WORKERS` | `default`, 4 |
 | `TASKFORGE_POLL_MS` | 500 |
+| `TASKFORGE_NOTIFY`, `TASKFORGE_FAIR_EVERY` | 1, 10 |
 | `TASKFORGE_LEASE_MS`, `TASKFORGE_HEARTBEAT_MS`, `TASKFORGE_REAP_MS` | 30000, 10000, 5000 |
 | `TASKFORGE_MAX_RUNTIME_MS` | 900000 |
 | `TASKFORGE_BACKOFF_BASE_MS`, `TASKFORGE_BACKOFF_CAP_MS` | 1000, 300000 |
@@ -549,4 +585,4 @@ examples/           email_notification/
 
 ## 12. Limitations
 
-No exactly-once delivery, strict ordering, multi-database sharding, job dependencies, cron schedules or authentication. High-priority work can starve low-priority work in the same queue.
+No exactly-once delivery, strict ordering, multi-database sharding, job dependencies, cron schedules or authentication. There are no per-queue limits across processes; a queue served by one worker process is limited by its number of threads.

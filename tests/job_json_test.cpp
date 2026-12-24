@@ -84,6 +84,22 @@ TEST(JobJsonTest, WritesEveryFieldWithNulls) {
     EXPECT_TRUE(out["completed_at"].is_null());
 }
 
+TEST(JobJsonTest, ParsesOnlyRealUtcTimes) {
+    using namespace std::chrono;
+    const Timestamp expected = sys_days{year{2028} / 2 / 29} + 23h + 59min + 58s;
+    EXPECT_EQ(taskforge::parse_timestamp("2028-02-29T23:59:58Z"), expected);
+    EXPECT_EQ(taskforge::parse_timestamp("2028-02-29T23:59:58.25Z"), expected + 250ms);
+    EXPECT_EQ(taskforge::parse_timestamp("2028-02-29T23:59:58.000001Z"), expected + 1us);
+    for (const std::string bad : {"", "2028-02-29", "2027-02-29T00:00:00Z", "2028-13-01T00:00:00Z",
+                                  "2028-01-01T24:00:00Z", "2028-01-01T00:60:00Z", "2028-01-01T00:00:00",
+                                  "2028-01-01T00:00:00+05:30", "2028-01-01T00:00:00.1234567Z",
+                                  " 2028-01-01T00:00:00Z", "2028-01-01 00:00:00Z"}) {
+        EXPECT_FALSE(taskforge::parse_timestamp(bad)) << bad;
+    }
+    EXPECT_EQ(rejected_field({{"type", "t"}, {"run_at", "tomorrow"}}), "run_at");
+    EXPECT_EQ(rejected_field({{"type", "t"}, {"run_at", 1798279200}}), "run_at");
+}
+
 TEST(JobJsonTest, FormatsTimesAsUtc) {
     using namespace std::chrono;
     const Timestamp time = sys_days{year{2026} / 12 / 26} + 10h + 5min + 7s + 89'999us;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include <nlohmann/json.hpp>
@@ -29,5 +30,8 @@ NewJob new_job_from_json(nlohmann::json body);
 int extra_attempts_from_json(const nlohmann::json& body);
 
 std::string format_timestamp(Timestamp time);
+
+// Reads a UTC time such as 2026-12-26T10:00:00Z or 2026-12-26T10:00:00.250Z.
+std::optional<Timestamp> parse_timestamp(const std::string& text);
 
 }  // namespace taskforge

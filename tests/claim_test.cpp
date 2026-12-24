@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "support/eventually.h"
 #include "support/test_database.h"
 #include "taskforge/client.h"
 #include "taskforge/job_repository.h"
@@ -123,6 +124,98 @@ TEST_F(ClaimTest, LeavesJobsThatAreNotEligible) {
     EXPECT_EQ(claim_and_commit({.queue = "other", .worker_id = "w", .limit = 10}).size(), 1U);
 }
 
+TEST_F(ClaimTest, FillsBatchAcrossPriorities) {
+    execute(R"(
+        INSERT INTO jobs (type, priority, run_at) VALUES
+            ('t', 2, now() + interval '1 hour'),  -- 1: not due
+            ('t', 2, now() - interval '1 min'),   -- 2
+            ('t', 1, now() + interval '1 hour'),  -- 3: a whole priority with nothing due
+            ('t', 0, now() - interval '1 min'),   -- 4
+            ('t', 0, now() - interval '2 min'),   -- 5
+            ('t', -1000, now())                   -- 6
+    )");
+
+    EXPECT_EQ(ids(claim_and_commit({.worker_id = "w", .limit = 3})),
+              (std::vector<std::int64_t>{2, 5, 4}));
+    EXPECT_EQ(ids(claim_and_commit({.worker_id = "w", .limit = 3})), std::vector<std::int64_t>{6});
+    EXPECT_EQ(find(1).status, JobStatus::Pending);
+    EXPECT_EQ(find(3).status, JobStatus::Pending);
+}
+
+TEST_F(ClaimTest, LongestDueIgnoresPriority) {
+    execute(R"(
+        INSERT INTO jobs (type, priority, run_at) VALUES
+            ('t', 9, now() - interval '1 min'),   -- 1
+            ('t', 0, now() - interval '5 min'),   -- 2: longest due
+            ('t', 0, now() - interval '3 min'),   -- 3
+            ('t', 5, now() - interval '4 min'),   -- 4
+            ('t', 1, now() + interval '1 hour')   -- 5: not due
+    )");
+    const ClaimRequest request{
+        .worker_id = "w", .limit = 5, .order = taskforge::ClaimOrder::LongestDue};
+
+    std::vector<std::int64_t> order;
+    for (auto claimed = claim_and_commit(request); !claimed.empty(); claimed = claim_and_commit(request)) {
+        ASSERT_EQ(claimed.size(), 1U);
+        order.push_back(claimed[0].id);
+    }
+    EXPECT_EQ(order, (std::vector<std::int64_t>{2, 4, 3, 1}));
+}
+
+TEST_F(ClaimTest, LongestDueLocksOneJobAndNeverWaits) {
+    execute("INSERT INTO jobs (type, priority) SELECT 't', i FROM generate_series(1, 5) i");
+    const ClaimRequest request{.worker_id = "w", .order = taskforge::ClaimOrder::LongestDue};
+    auto connection_a = connect();
+    pqxx::work tx_a(connection_a);
+    ASSERT_EQ(ids(JobRepository(tx_a).claim(request)), std::vector<std::int64_t>{1});
+
+    auto connection_b = connect();
+    pqxx::work tx_b(connection_b);
+    forbid_waiting(tx_b);
+    EXPECT_TRUE(JobRepository(tx_b).claim(request).empty()) << "both want job 1";
+    EXPECT_EQ(tx_b.exec("SELECT id FROM jobs FOR UPDATE SKIP LOCKED").size(), 4);
+}
+
+TEST_F(ClaimTest, LocksOnlyTheJobsItClaims) {
+    execute("INSERT INTO jobs (type, priority) SELECT 't', i % 3 FROM generate_series(1, 9) i");
+    auto connection_a = connect();
+    pqxx::work tx_a(connection_a);
+    ASSERT_EQ(JobRepository(tx_a).claim({.worker_id = "a", .limit = 4}).size(), 4U);
+
+    auto connection_b = connect();
+    pqxx::work tx_b(connection_b);
+    EXPECT_EQ(tx_b.exec("SELECT id FROM jobs FOR UPDATE SKIP LOCKED").size(), 5);
+}
+
+TEST_F(ClaimTest, DelayedJobIsClaimedOnlyWhenDue) {
+    execute("INSERT INTO jobs (type, run_at) VALUES ('t', now() + interval '1 hour')");
+    EXPECT_TRUE(claim_and_commit({.worker_id = "w"}).empty());
+    execute("UPDATE jobs SET run_at = now()");
+    EXPECT_EQ(claim_and_commit({.worker_id = "w"}).size(), 1U);
+}
+
+// Guards the shape of the query, not its speed: the old one read every future
+// job, about a thousand pages here.
+TEST_F(ClaimTest, FutureJobsOfHigherPriorityAreNotRead) {
+    execute("INSERT INTO jobs (type, priority, run_at) SELECT 't', 5, now() + i * interval '1 hour' "
+            "FROM generate_series(1, 50000) i");
+    execute("INSERT INTO jobs (type) VALUES ('t')");
+    execute("ANALYZE jobs");
+    const auto pages_read = [&] {
+        auto connection = connect();
+        pqxx::nontransaction tx(connection);
+        // Reported once a session ends or is idle, so ask for it explicitly.
+        tx.exec("SELECT pg_stat_force_next_flush()");
+        return tx.exec("SELECT idx_blks_hit + idx_blks_read FROM pg_statio_user_tables "
+                       "WHERE relname = 'jobs'").one_field().as<std::int64_t>();
+    };
+    const auto before = pages_read();
+    ASSERT_EQ(claim_and_commit({.worker_id = "w"}).at(0).id, 50'001);
+    // The claiming session reports its reads when it ends.
+    ASSERT_TRUE(taskforge::testing::eventually([&] { return pages_read() > before; }));
+    EXPECT_LT(pages_read() - before, 100);
+}
+
 TEST_F(ClaimTest, SkipsJobsLockedByAnUnfinishedClaim) {
     const auto first = add_job();
     const auto second = add_job();
@@ -189,8 +282,8 @@ TEST_F(ClaimTest, RejectsInvalidRequests) {
 // Every worker claims until it finds nothing. Nothing completes or expires, so
 // any job that is claimed twice, or never, is a bug in the claim.
 void ClaimTest::claim_everything_concurrently(int jobs, int workers, int batch) const {
-    execute("INSERT INTO jobs (type) SELECT 't' FROM generate_series(1, " +
-            std::to_string(jobs) + ")");
+    execute("INSERT INTO jobs (type, priority) SELECT 't', i % 4 FROM generate_series(1, " +
+            std::to_string(jobs) + ") i");
 
     std::vector<pqxx::connection> connections;
     for (int i = 0; i < workers; ++i) {
@@ -204,10 +297,17 @@ void ClaimTest::claim_everything_concurrently(int jobs, int workers, int batch) 
             const ClaimRequest request{
                 .worker_id = "worker-" + std::to_string(i), .limit = batch, .lease = 1h};
             std::vector<std::int64_t> mine;
+            int round = 0;
             start.arrive_and_wait();
             while (true) {
                 pqxx::work tx(connections[static_cast<std::size_t>(i)]);
-                const auto claimed = ids(JobRepository(tx).claim(request));
+                auto claimed = ids(JobRepository(tx).claim(request));
+                if (++round % 10 == 0) {  // as a real worker does
+                    auto fair = request;
+                    fair.order = taskforge::ClaimOrder::LongestDue;
+                    const auto more = ids(JobRepository(tx).claim(fair));
+                    claimed.insert(claimed.end(), more.begin(), more.end());
+                }
                 tx.commit();
                 if (claimed.empty()) {
                     return mine;

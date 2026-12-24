@@ -264,3 +264,36 @@ Every test passed, and then reading the heartbeat code again showed a gap. It tr
 ### My notes
 
 _Write the answers, and anything that surprised you, in your own words._
+
+## Phase 4: delays, fairness, wake-ups and a dashboard
+
+### What changed
+
+- Claiming looks at one priority at a time, and jobs can be given an exact `run_at`.
+- Every tenth claim takes the longest-waiting job.
+- New jobs are announced with NOTIFY, and idle workers listen.
+- An optional Grafana dashboard shows queues, failures, waits and workers.
+
+Evaluated and left out: per-queue limits and an admin page. See decision 19.
+
+### Concepts
+
+- **An index is only as good as its order.** `(priority, run_at)` is perfect within one priority. Across priorities, future jobs of a high one sit in front of due jobs of a low one. Walking from one distinct value to the next is called a *loose index scan*.
+- **Starvation.** Strict priority is a promise to some jobs and a threat to others. A small, fixed share for the oldest job bounds the wait.
+- **Hint or guarantee.** NOTIFY is fast but can be lost, and polling is slow but certain. Using both gives speed from one and correctness from the other.
+- **Lost wake-up.** Checking for work and then sleeping has a gap between them. Counting wake-ups closes it; a bare signal does not.
+- **Thundering herd.** Waking every worker for one job wastes effort. Waking one, which wakes another only if it finds work, scales with the work.
+- **Check-then-act.** "Fewer than 5 running? Then claim" is wrong with several workers, because all of them check before any acts. In a trial, a limit of 5 let through up to 32.
+- **Counters must start at zero.** The dashboard showed no expired leases after a worker was killed, because Prometheus never saw the counter before the event.
+
+### Questions
+
+1. Why did 100,000 *future* jobs slow down finding a job that was due?
+2. What would go wrong if TaskForge used NOTIFY without polling?
+3. Why is `pg_notify` called inside the enqueue transaction and not after it?
+4. A hundred jobs are added in one transaction. How do four idle workers all wake up?
+5. How would you build a correct limit of 5 running jobs across processes? What would it cost?
+
+### My notes
+
+_Write the answers, and anything that surprised you, in your own words._

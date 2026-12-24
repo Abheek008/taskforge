@@ -37,7 +37,8 @@ public:
 // Thread-safe. Every function except ready() can throw Unavailable.
 class JobService {
 public:
-    explicit JobService(ConnectionPool& pool) : pool_(pool) {}
+    // `notify` says whether new jobs are announced to idle workers.
+    explicit JobService(ConnectionPool& pool, bool notify = true) : pool_(pool), notify_(notify) {}
 
     // Also throws InvalidJob or OutcomeUnknown.
     EnqueueResult enqueue(const NewJob& job);
@@ -58,6 +59,7 @@ private:
     auto run(Work work);
 
     ConnectionPool& pool_;
+    const bool notify_;
 };
 
 }  // namespace taskforge

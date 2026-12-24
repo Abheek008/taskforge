@@ -62,7 +62,9 @@ auto JobService::run(Work work) {
 
 EnqueueResult JobService::enqueue(const NewJob& job) {
     validate(job);  // before borrowing a connection
-    return run([&](pqxx::work& tx) { return taskforge::enqueue(tx, job); });
+    NewJob announced = job;
+    announced.notify = job.notify && notify_;
+    return run([&](pqxx::work& tx) { return taskforge::enqueue(tx, announced); });
 }
 
 std::optional<Job> JobService::find(std::int64_t id) {

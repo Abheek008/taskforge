@@ -27,18 +27,8 @@ std::string columns_with_payload(const std::string& payload) {
 
 const std::string job_columns = columns_with_payload("payload::text");
 
-// The CTE picks and locks the rows; the UPDATE changes exactly those. SKIP
-// LOCKED makes concurrent claimers move on to different rows. claimed_id is
-// named so that "id" in job_columns can only mean jobs.id.
-const std::string claim_sql = R"(
-    WITH claimed AS (
-        SELECT id AS claimed_id
-        FROM jobs
-        WHERE queue = $1 AND status = 'pending' AND run_at <= now()
-        ORDER BY priority DESC, run_at, id
-        LIMIT $2
-        FOR UPDATE SKIP LOCKED
-    )
+// Starts the jobs listed in "claimed".
+const std::string start_claimed = R"(
     UPDATE jobs
     SET status = 'running',
         attempts = attempts + 1,
@@ -50,6 +40,68 @@ const std::string claim_sql = R"(
     FROM claimed
     WHERE id = claimed_id
     RETURNING )" + job_columns;
+
+// Lists the priorities that have pending jobs, highest first, with one index
+// lookup each. The jobs_claim index is ordered by priority and then run_at, so
+// within one priority a search can stop at the first job that is not due. A
+// plain ORDER BY priority DESC, run_at would instead read every future job of
+// a high priority before reaching a due job of a lower one.
+const std::string priority_levels = R"(
+    levels (level) AS (
+        (SELECT priority FROM jobs WHERE queue = $1 AND status = 'pending'
+         ORDER BY priority DESC LIMIT 1)
+        UNION ALL
+        SELECT (SELECT priority FROM jobs
+                WHERE queue = $1 AND status = 'pending' AND priority < level
+                ORDER BY priority DESC LIMIT 1)
+        FROM levels WHERE level IS NOT NULL
+    )
+)";
+
+// "claimed" picks and locks the rows; the UPDATE changes exactly those. SKIP
+// LOCKED makes concurrent claimers move on to different rows. Levels are
+// visited in order, and only until enough jobs are found. claimed_id is named
+// so that "id" in job_columns can only mean jobs.id.
+const std::string claim_sql = "WITH RECURSIVE" + priority_levels + R"(,
+    claimed AS (
+        SELECT claimed_id
+        FROM levels CROSS JOIN LATERAL (
+            SELECT id AS claimed_id
+            FROM jobs
+            WHERE queue = $1 AND status = 'pending' AND priority = level AND run_at <= now()
+            ORDER BY run_at, id
+            LIMIT $2
+            FOR UPDATE SKIP LOCKED
+        ) AS due
+        WHERE level IS NOT NULL
+        LIMIT $2
+    )
+)" + start_claimed;
+
+// Each priority offers its longest-due job, and the oldest of those is locked.
+// Only that one is locked, so claims by priority are not disturbed. run_at is
+// checked again on the locked row, in case it was rescheduled meanwhile. $2, the
+// limit, is not needed here but must be mentioned to have a type.
+const std::string claim_longest_due_sql = "WITH RECURSIVE" + priority_levels + R"(,
+    claimed AS (
+        SELECT id AS claimed_id
+        FROM jobs
+        WHERE status = 'pending' AND run_at <= now() AND $2::int > 0 AND id = (
+            SELECT due.id
+            FROM levels CROSS JOIN LATERAL (
+                SELECT id, run_at
+                FROM jobs
+                WHERE queue = $1 AND status = 'pending' AND priority = level AND run_at <= now()
+                ORDER BY run_at, id
+                LIMIT 1
+            ) AS due
+            WHERE level IS NOT NULL
+            ORDER BY due.run_at, due.id
+            LIMIT 1
+        )
+        FOR UPDATE SKIP LOCKED
+    )
+)" + start_claimed;
 
 Timestamp to_timestamp(std::int64_t microseconds) {
     return Timestamp{std::chrono::microseconds{microseconds}};
@@ -124,16 +176,27 @@ std::optional<std::int64_t> optional_id(const pqxx::result& rows) {
 
 std::optional<std::int64_t> JobRepository::insert(const NewJob& job) {
     // ON CONFLICT must repeat the partial index's WHERE clause to match it.
-    return optional_id(tx_.exec(
+    const auto rows = tx_.exec(
         R"(
-            INSERT INTO jobs (queue, type, payload, priority, max_attempts, run_at, idempotency_key)
-            VALUES ($1, $2, $3::jsonb, $4, $5, now() + $6 * interval '1 ms', $7)
-            ON CONFLICT (queue, idempotency_key) WHERE idempotency_key IS NOT NULL
-            DO NOTHING
-            RETURNING id
+            WITH inserted AS (
+                INSERT INTO jobs (queue, type, payload, priority, max_attempts, run_at, idempotency_key)
+                VALUES ($1, $2, $3::jsonb, $4, $5,
+                        CASE WHEN $8::bigint IS NULL THEN now() + $6 * interval '1 ms'
+                             ELSE greatest(now(), to_timestamp($8::bigint / 1000000.0)) END, $7)
+                ON CONFLICT (queue, idempotency_key) WHERE idempotency_key IS NOT NULL
+                DO NOTHING
+                RETURNING id, queue, run_at
+            )
+            SELECT id, CASE WHEN $9 AND run_at <= now() THEN pg_notify($10, queue) END
+            FROM inserted
         )",
         pqxx::params{job.queue, job.type, job.payload.dump(), job.priority, job.max_attempts,
-                     static_cast<std::int64_t>(job.delay.count()), job.idempotency_key}));
+                     static_cast<std::int64_t>(job.delay.count()), job.idempotency_key,
+                     job.run_at ? std::optional<std::int64_t>{job.run_at->time_since_epoch().count()}
+                                : std::nullopt,
+                     job.notify, notify_channel});
+    // PostgreSQL delivers the notification only if this transaction commits.
+    return rows.empty() ? std::nullopt : std::optional{rows.one_row()[0].as<std::int64_t>()};
 }
 
 std::optional<Job> JobRepository::find(std::int64_t id) {
@@ -181,7 +244,7 @@ std::vector<Job> JobRepository::claim(const ClaimRequest& request) {
     }
 
     const auto rows = tx_.exec(
-        claim_sql,
+        request.order == ClaimOrder::Priority ? claim_sql : claim_longest_due_sql,
         pqxx::params{request.queue, request.limit, request.worker_id,
                      static_cast<std::int64_t>(request.lease.count())});
 

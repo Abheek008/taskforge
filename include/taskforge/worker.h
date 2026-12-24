@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <memory>
@@ -15,6 +16,7 @@
 #include "taskforge/handler_registry.h"
 #include "taskforge/heartbeat.h"
 #include "taskforge/job_repository.h"
+#include "taskforge/listener.h"
 #include "taskforge/maintenance.h"
 #include "taskforge/metrics.h"
 
@@ -25,6 +27,11 @@ struct WorkerOptions {
     std::string queue{"default"};
     int workers{4};
     std::chrono::milliseconds poll_interval{500};
+    // Every Nth claim takes the job that has been due longest, whatever its
+    // priority, so that low priorities cannot wait for ever. 0 turns it off.
+    int fair_every{10};
+    // Also wake up when PostgreSQL announces a job. Polling goes on regardless.
+    bool listen{true};
     std::chrono::milliseconds lease{std::chrono::seconds{30}};
     std::chrono::milliseconds heartbeat{std::chrono::seconds{10}};
     std::chrono::milliseconds max_runtime{std::chrono::minutes{15}};
@@ -35,8 +42,8 @@ struct WorkerOptions {
 // Runs jobs from one queue on a fixed number of threads. Each thread owns a
 // database connection and repeats: claim one job, run it, record the result.
 //
-// Two more threads renew the leases of running jobs, and recover jobs from
-// workers that died.
+// Up to three more threads renew the leases of running jobs, recover jobs from
+// workers that died, and listen for new jobs.
 class WorkerPool {
 public:
     WorkerPool(WorkerOptions options, HandlerRegistry handlers,
@@ -70,6 +77,7 @@ public:
 private:
     void work(pqxx::connection first_connection);
     bool run_next(pqxx::connection& connection);
+    std::vector<Job> claim_one(pqxx::connection& connection);
     Result run_handler(const Job& job, Cancellation& cancellation) const;
     void record(pqxx::connection& connection, const Job& job, const Result& result,
                 Cancellation& cancellation);
@@ -81,6 +89,9 @@ private:
 
     // Waits about `duration`, or less if the pool is stopping.
     void pause(std::chrono::milliseconds duration);
+    // The same, but also ends when a job is announced.
+    void wait_for_job();
+    void wake();
     bool stopping();
     bool wait_for_workers(std::chrono::steady_clock::time_point deadline);
     void join();
@@ -91,11 +102,17 @@ private:
     const std::shared_ptr<Metrics> metrics_;
     HeartbeatManager heartbeats_;
     Maintenance maintenance_;
+    Listener listener_;
 
+    std::atomic<unsigned> claims_{0};
     std::vector<std::thread> threads_;
     std::mutex mutex_;
     std::condition_variable stop_requested_;
     std::condition_variable worker_finished_;
+    std::condition_variable job_announced_;
+    // Wake-ups not yet used. Kept as a count, because an announcement can come
+    // after a worker finds nothing and before it waits. Guarded by mutex_.
+    int wake_ups_{0};
     bool started_{false};
     int working_{0};  // threads that have not finished; guarded by mutex_
     bool stopping_{false};  // guarded by mutex_

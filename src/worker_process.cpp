@@ -21,6 +21,8 @@ int run_worker_process(const Config& config, HandlerRegistry handlers) {
                      .queue = config.queue,
                      .workers = config.workers,
                      .poll_interval = config.poll_interval,
+                     .fair_every = config.fair_every,
+                     .listen = config.notify,
                      .lease = config.lease,
                      .heartbeat = config.heartbeat,
                      .max_runtime = config.max_runtime,

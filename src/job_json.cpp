@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <limits>
 #include <optional>
+#include <regex>
 #include <utility>
 
 namespace taskforge {
@@ -61,6 +62,26 @@ std::string format_timestamp(Timestamp time) {
     return text;
 }
 
+std::optional<Timestamp> parse_timestamp(const std::string& text) {
+    static const std::regex pattern(
+        R"((\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?Z)");
+    std::smatch part;
+    if (!std::regex_match(text, part, pattern)) {
+        return std::nullopt;
+    }
+    const auto number = [&part](std::size_t i) { return std::stoi(part[i].str()); };
+    using namespace std::chrono;
+    const year_month_day date{year{number(1)}, month{static_cast<unsigned>(number(2))},
+                              day{static_cast<unsigned>(number(3))}};
+    if (!date.ok() || number(4) > 23 || number(5) > 59 || number(6) > 59) {
+        return std::nullopt;
+    }
+    std::string fraction = part[7].str();
+    fraction.resize(6, '0');  // ".25" means 250000 microseconds
+    return sys_days{date} + hours{number(4)} + minutes{number(5)} + seconds{number(6)} +
+           microseconds{std::stoi(fraction)};
+}
+
 nlohmann::json job_to_json(const Job& job) {
     return {
         {"id", job.id},
@@ -103,6 +124,11 @@ NewJob new_job_from_json(nlohmann::json body) {
             job.max_attempts = read_integer<int>(field, value);
         } else if (field == "delay_ms") {
             job.delay = std::chrono::milliseconds{read_integer<std::int64_t>(field, value)};
+        } else if (field == "run_at") {
+            job.run_at = parse_timestamp(read_string(field, value));
+            if (!job.run_at) {
+                throw InvalidJob(field, "must be a UTC time such as 2026-12-26T10:00:00Z");
+            }
         } else if (field == "idempotency_key") {
             job.idempotency_key = read_string(field, value);
         } else {

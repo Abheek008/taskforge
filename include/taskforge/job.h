@@ -59,8 +59,15 @@ struct NewJob {
     nlohmann::json payload = nlohmann::json::object();
     int priority{0};
     int max_attempts{5};
+    // When to run: after a delay, or at a time, but not both. A time in the
+    // past means now.
     std::chrono::milliseconds delay{0};
+    std::optional<Timestamp> run_at{};
     std::optional<std::string> idempotency_key{};
+
+    // Wake an idle worker as soon as the job commits, instead of leaving it for
+    // the next poll. Ignored for jobs that are not due yet.
+    bool notify{true};
 };
 
 // A NewJob that breaks a rule. field() names the offending field.

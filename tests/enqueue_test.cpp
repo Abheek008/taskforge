@@ -157,6 +157,24 @@ TEST_F(EnqueueTest, StoresAndReadsBackEveryValue) {
     EXPECT_FALSE(found->completed_at);
 }
 
+TEST_F(EnqueueTest, RunsAtTheGivenTimeOrNowIfItHasPassed) {
+    using namespace std::chrono;
+    const auto now = floor<microseconds>(system_clock::now());
+    NewJob later = email_job();
+    later.run_at = now + 24h + 1us;
+    NewJob past = email_job();
+    past.run_at = now - 24h;
+    const auto later_id = enqueue_and_commit(later).id;
+    const auto past_id = enqueue_and_commit(past).id;
+
+    auto connection = connect();
+    pqxx::work tx(connection);
+    taskforge::JobRepository repository(tx);
+    EXPECT_EQ(repository.find(later_id)->run_at, later.run_at);
+    const auto job = repository.find(past_id);
+    EXPECT_EQ(job->run_at, job->created_at) << "a past time must not jump the queue";
+}
+
 TEST_F(EnqueueTest, FindReturnsNothingForUnknownId) {
     auto connection = connect();
     pqxx::work tx(connection);

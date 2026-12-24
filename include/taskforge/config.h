@@ -21,6 +21,7 @@ struct Config {
     std::string queue{"default"};
     int workers{4};
     std::chrono::milliseconds poll_interval{500};
+    int fair_every{10};
     std::chrono::milliseconds lease{std::chrono::seconds{30}};
     std::chrono::milliseconds heartbeat{std::chrono::seconds{10}};
     std::chrono::milliseconds reap_interval{std::chrono::seconds{5}};
@@ -38,6 +39,9 @@ struct Config {
     int metrics_port{9091};
 
     std::string log_level{"info"};
+
+    // Announce new jobs with NOTIFY, and listen for them.
+    bool notify{true};
 };
 
 // Returns a setting's value, or nothing if it is not set.

@@ -35,8 +35,9 @@ Status: approved design. The README lists what is implemented so far.
 | `type` | Required, 1–128 characters |
 | `queue` | 1–128 characters, default `default` |
 | `payload` | JSON object, default `{}`, at most 64 levels deep, no NUL characters |
-| `priority` | -1000 to 1000, default 0; higher runs first |
-| `delay_ms` | 0 to 30 days, default 0 |
+| `priority` | -1000 to 1000, default 0; higher runs first, apart from the [fairness rule](DESIGN.md#order-and-fairness) |
+| `delay_ms` | 0 to 366 days, default 0 |
+| `run_at` | UTC time such as `2026-12-26T10:00:00Z`, within 366 days, instead of `delay_ms`. A past time means now |
 | `max_attempts` | 1–100, default 5 |
 | `idempotency_key` | 1–255 characters, optional but recommended |
 

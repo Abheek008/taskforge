@@ -359,6 +359,7 @@ If no row returns, a second statement selects the existing job by queue and key.
 - A key is unique within a queue for as long as the job row exists, including done and dead jobs.
 - The first request wins. A duplicate returns the existing ID with `created = false`, even if its payload differs.
 - If another transaction has inserted the same key but not committed, the second insert waits for it. If the first rolls back, the second succeeds.
+- Text and payloads must be valid UTF-8 without NUL characters. JSON allows `\u0000`, but PostgreSQL's `jsonb` rejects it, which would abort the caller's transaction.
 - Inside a caller's REPEATABLE READ transaction, a conflict can raise a serialization error. The caller retries its whole transaction.
 
 Enqueue keys stop duplicate *jobs*. They do not stop one job from *running* twice.
@@ -524,8 +525,8 @@ The API has no authentication, so it and PostgreSQL bind to `127.0.0.1` by defau
 ## 11. Code layout
 
 ```text
-include/taskforge/  job.h  client.h  handler_registry.h  worker.h  config.h
-src/                enqueue.cpp  job_repository.cpp  job_service.cpp  worker_pool.cpp
+include/taskforge/  job.h  job_json.h  client.h  handler_registry.h  worker.h  config.h
+src/                job.cpp  job_json.cpp  enqueue.cpp  job_repository.cpp  job_service.cpp  worker_pool.cpp
                     heartbeat.cpp  reaper.cpp  backoff.cpp  http_api.cpp  metrics.cpp
                     config.cpp  connection_pool.cpp  migrate.cpp  main.cpp
 migrations/         001_create_jobs.sql  002_indexes.sql
@@ -533,7 +534,7 @@ migrations/         001_create_jobs.sql  002_indexes.sql
 
 `taskforge migrate` applies migrations in order, each in its own transaction together with its `schema_migrations` record. An advisory lock stops two runs from overlapping. The SQL is compiled into the binary. A stored checksum detects applied migrations that were edited later, and a database newer than the program is refused.
 
-The existing `JobRepository` changes: it currently opens and commits its own transaction, which makes transactional enqueue impossible.
+`JobRepository` holds the SQL and runs inside a transaction it is given. `enqueue()` in `client.h` adds validation and duplicate handling on top.
 
 ## 12. Limitations
 

@@ -35,7 +35,9 @@ target_compile_options(taskforge_warnings
 
 add_library(taskforge_core
     src/config.cpp
+    src/enqueue.cpp
     src/job.cpp
+    src/job_json.cpp
     src/job_repository.cpp
     src/migrate.cpp
     ${PROJECT_BINARY_DIR}/generated/bundled_migrations.cpp
@@ -49,6 +51,7 @@ target_include_directories(taskforge_core
 target_link_libraries(taskforge_core
     PUBLIC
         libpqxx::pqxx
+        nlohmann_json::nlohmann_json
     PRIVATE
         taskforge_warnings
 )
@@ -67,7 +70,8 @@ if(BUILD_TESTING)
     add_executable(taskforge_tests
         tests/config_test.cpp
         tests/dependencies_test.cpp
-        tests/job_repository_test.cpp
+        tests/enqueue_test.cpp
+        tests/job_json_test.cpp
         tests/job_test.cpp
         tests/migrate_test.cpp
         tests/schema_test.cpp
@@ -85,7 +89,6 @@ if(BUILD_TESTING)
             taskforge_warnings
             GTest::gtest_main
             httplib::httplib
-            nlohmann_json::nlohmann_json
             spdlog::spdlog
     )
 

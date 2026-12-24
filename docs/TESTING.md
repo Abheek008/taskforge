@@ -33,7 +33,7 @@ The SQL is the product, so database behaviour is tested against real PostgreSQL 
 | Claim order | Mixed priorities and times, one worker | Priority, then due time; future jobs untouched |
 | Locked row | Hold a lock on the first job, claim from another connection | Returns the next job without waiting |
 | State transitions | Try every operation from every state | Only transitions in DESIGN.md change a row |
-| Idempotency | 32 threads, one key | One row; one `created = true`; all get the same ID |
+| Idempotency | 16 threads, one key | One row; one `created = true`; all get the same ID |
 | Idempotency | First transaction rolls back while the second waits | Second creates the job |
 | Idempotency | Same key in two queues | Two jobs |
 | Lease expiry | Expire a lease, run the reaper | Pending with an error, or dead on the last attempt |

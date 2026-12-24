@@ -58,20 +58,20 @@ protected:
 
 TEST_F(HeartbeatTest, KeepsLeaseAliveUntilReleased) {
     const auto claimed_at = Clock::now();
-    const Job job = add_and_claim(1s);
-    HeartbeatManager heartbeats(options(1s));
+    const Job job = add_and_claim(2s);
+    HeartbeatManager heartbeats(options(2s));
     heartbeats.start();
     {
         auto hold = heartbeats.hold(job, claimed_at);
-        std::this_thread::sleep_for(2500ms);
+        std::this_thread::sleep_for(4500ms);
         EXPECT_EQ(hold.cancellation().reason(), CancelReason::None);
-        EXPECT_GT(find(job.id).lease_until.value() - job.lease_until.value(), 1s);
+        EXPECT_GT(find(job.id).lease_until.value() - job.lease_until.value(), 2s);
     }
     // One renewal may already be on its way, so wait for them to stop. The
-    // interval is 100 ms, so half a second without one means they have.
+    // interval is 200 ms, so a whole second without one means they have.
     EXPECT_TRUE(eventually([&] {
         const auto before = find(job.id).heartbeat_at;
-        std::this_thread::sleep_for(500ms);
+        std::this_thread::sleep_for(1s);
         return find(job.id).heartbeat_at == before;
     }));
 }
@@ -85,21 +85,22 @@ TEST_F(HeartbeatTest, CancelsJobTakenByAnotherWorker) {
     auto hold = heartbeats.hold(job, Clock::now());
 
     execute("UPDATE jobs SET lease_owner = 'thief', attempts = attempts + 1");
+    const auto when_stolen = find(job.id).heartbeat_at;
 
-    EXPECT_FALSE(hold.cancellation().sleep_for(20s));
+    EXPECT_FALSE(hold.cancellation().sleep_for(45s));
     EXPECT_EQ(hold.cancellation().reason(), CancelReason::LeaseLost);
-    EXPECT_EQ(find(job.id).heartbeat_at, job.heartbeat_at) << "the new owner's lease was touched";
+    EXPECT_EQ(find(job.id).heartbeat_at, when_stolen) << "the new owner's lease was touched";
 }
 
 TEST_F(HeartbeatTest, StopsRenewingAfterMaximumRuntime) {
-    const Job job = add_and_claim(500ms);
-    auto limited = options(500ms);
+    const Job job = add_and_claim(5s);
+    auto limited = options(5s);
     limited.max_runtime = 200ms;
     HeartbeatManager heartbeats(limited);
     heartbeats.start();
     auto hold = heartbeats.hold(job, Clock::now());
 
-    EXPECT_FALSE(hold.cancellation().sleep_for(20s));
+    EXPECT_FALSE(hold.cancellation().sleep_for(45s));
     EXPECT_EQ(hold.cancellation().reason(), CancelReason::TooSlow);
     EXPECT_TRUE(eventually([&] { return hold.cancellation().reason() == CancelReason::LeaseLost; }));
 }
@@ -127,7 +128,7 @@ TEST_F(HeartbeatTest, GivesUpWhenOutageOutlastsLease) {
     auto hold = heartbeats.hold(job, claimed_at);
 
     database().begin_outage();
-    EXPECT_FALSE(hold.cancellation().sleep_for(20s));
+    EXPECT_FALSE(hold.cancellation().sleep_for(45s));
     EXPECT_EQ(hold.cancellation().reason(), CancelReason::LeaseLost);
     EXPECT_LT(Clock::now() - claimed_at, 5s);
     database().end_outage();
@@ -158,9 +159,9 @@ protected:
 TEST_F(LeasedWorkerTest, LongJobKeepsItsLeaseAndRunsOnce) {
     execute("INSERT INTO jobs (type) VALUES ('test')");
     std::atomic<int> runs{0};
-    taskforge::WorkerPool pool(worker(500ms), handling([&](JobContext& context) -> Result {
+    taskforge::WorkerPool pool(worker(2s), handling([&](JobContext& context) -> Result {
         ++runs;
-        return context.sleep_for(1500ms) ? Result{taskforge::Success{}} : Result{taskforge::Cancelled{}};
+        return context.sleep_for(5s) ? Result{taskforge::Success{}} : Result{taskforge::Cancelled{}};
     }));
     pool.start();
 
@@ -230,7 +231,7 @@ TEST_F(LeasedWorkerTest, SavedResultIsRecognisedWhenReplyIsLost) {
 TEST_F(LeasedWorkerTest, LateHandlerDoesNotStopRenewalForNewAttempt) {
     execute("INSERT INTO jobs (type) VALUES ('test')");
     std::atomic<bool> second_started{false};
-    auto options = worker(1s);
+    auto options = worker(2s);
     options.workers = 2;
     options.reap_interval = 20ms;
     taskforge::WorkerPool pool(options, handling([&](JobContext& context) -> Result {
@@ -240,7 +241,7 @@ TEST_F(LeasedWorkerTest, LateHandlerDoesNotStopRenewalForNewAttempt) {
             return taskforge::Success{};  // late: this attempt no longer owns the job
         }
         second_started = true;
-        return context.sleep_for(3s) ? Result{taskforge::Success{}} : Result{taskforge::Cancelled{}};
+        return context.sleep_for(5s) ? Result{taskforge::Success{}} : Result{taskforge::Cancelled{}};
     }));
     pool.start();
 

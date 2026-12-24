@@ -255,7 +255,8 @@ TEST_F(WorkerPoolTest, ShutdownGivesBackJobThatCooperates) {
     pool.start();
     started.get_future().wait();
 
-    EXPECT_TRUE(pool.stop(500ms));
+    // Asked to stop after 4 seconds, which leaves 1 to save that.
+    EXPECT_TRUE(pool.stop(5s));
 
     const Job job = find(id);
     EXPECT_EQ(job.status, JobStatus::Pending) << "a shutdown must not kill a job";

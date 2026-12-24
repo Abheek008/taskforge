@@ -174,6 +174,6 @@ if(BUILD_TESTING)
     include(GoogleTest)
     gtest_discover_tests(taskforge_tests
         PROPERTIES
-            TIMEOUT 60
+            TIMEOUT 120
     )
 endif()

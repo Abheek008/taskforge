@@ -9,6 +9,7 @@ The SQL is the product, so database behaviour is tested against real PostgreSQL 
 - **Isolation.** Each test process creates its own database named `taskforge_test_<random>`, migrates it and drops it. The fixture refuses to touch any other name, so tests can run in parallel and cannot damage real data.
 - **No silent skips.** Without `TASKFORGE_TEST_DB`, database tests skip locally. In CI, `TASKFORGE_REQUIRE_DB=1` turns that skip into a failure.
 - **No sleeping for time.** Tests move `lease_until` or `run_at` into the past with SQL. Only the worker tests use real timers, with short leases.
+- **Generous margins.** GitHub's machines can stall for hundreds of milliseconds. A test must not depend on a step finishing faster than about a second, and it waits for a condition rather than a fixed time.
 - **Races are staged.** Two connections and a barrier force the order that matters. Randomized tests print their seed.
 
 ## Unit tests

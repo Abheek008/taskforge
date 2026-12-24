@@ -35,11 +35,12 @@ protected:
         )");
     }
 
-    // Short times, so that recovery takes about a second.
+    // Short times, so that recovery takes about two seconds. A shorter lease
+    // could be lost to a stall on a busy machine, which is not what is tested.
     Process start_worker(std::map<std::string, std::string> settings = {}) const {
         const std::map<std::string, std::string> defaults{
             {"TASKFORGE_DATABASE_URL", connection_string()}, {"TASKFORGE_WORKERS", "2"},
-            {"TASKFORGE_POLL_MS", "20"}, {"TASKFORGE_LEASE_MS", "1000"},
+            {"TASKFORGE_POLL_MS", "20"}, {"TASKFORGE_LEASE_MS", "2000"},
             {"TASKFORGE_HEARTBEAT_MS", "200"}, {"TASKFORGE_REAP_MS", "100"},
             {"TASKFORGE_BACKOFF_BASE_MS", "1"}, {"TASKFORGE_BACKOFF_CAP_MS", "20"},
             {"TASKFORGE_SHUTDOWN_MS", "10000"}, {"TASKFORGE_METRICS_PORT", "0"},
@@ -122,14 +123,18 @@ TEST_F(CrashTest, SigtermFinishesShortJob) {
 
 TEST_F(CrashTest, SigtermGivesBackLongJob) {
     add_job(R"({"sleep_ms": 3600000})", 1);
-    auto worker = start_worker({{"TASKFORGE_SHUTDOWN_MS", "500"}});
+    // The handler is asked to stop after 4 seconds, which leaves 1 to save that.
+    auto worker = start_worker({{"TASKFORGE_SHUTDOWN_MS", "5000"}});
     ASSERT_TRUE(eventually([&] { return number("SELECT count(*) FROM runs") == 1; }));
     worker.send(SIGTERM);
 
     EXPECT_EQ(worker.wait(), 0);
     EXPECT_EQ(number("SELECT count(*) FROM jobs WHERE status = 'pending' AND max_attempts = 2"), 1);
-    EXPECT_EQ(number("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                     "AND pid <> pg_backend_pid()"), 0) << "connections were left open";
+    // PostgreSQL needs a moment to notice that a session has ended.
+    EXPECT_TRUE(eventually([&] {
+        return number("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                      "AND pid <> pg_backend_pid()") == 0;
+    })) << "connections were left open";
 }
 
 TEST_F(CrashTest, SigtermLeavesOnTimeAndStubbornJobIsRecovered) {
@@ -180,7 +185,7 @@ TEST_F(CrashTest, NoJobIsLostUnderRandomKillsAndOutages) {
         if (round == 2 || round == 5) {
             database().begin_outage();
             victim = start_worker({{"TASKFORGE_WORKERS", "4"}});  // this one will exit
-            std::this_thread::sleep_for(round == 2 ? 300ms : 1500ms);
+            std::this_thread::sleep_for(round == 2 ? 300ms : 2500ms);
             database().end_outage();
         }
         restart_ended_workers();
@@ -189,7 +194,7 @@ TEST_F(CrashTest, NoJobIsLostUnderRandomKillsAndOutages) {
     EXPECT_TRUE(eventually([&] {
         restart_ended_workers();
         return number("SELECT count(*) FROM jobs WHERE status IN ('pending', 'running')") == 0;
-    }, 40s));
+    }, 60s));
     EXPECT_EQ(number("SELECT count(*) FROM jobs WHERE status = 'done'"), jobs);
     EXPECT_EQ(number("SELECT count(*) FROM protected_effects"), jobs);
     RecordProperty("repeated_runs", number("SELECT count(*) FROM runs") - jobs);

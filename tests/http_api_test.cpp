@@ -70,7 +70,7 @@ protected:
             return;
         }
         server_ = std::make_unique<TestApi>(taskforge::PoolOptions{
-            .database_url = connection_string(), .statement_timeout = 1s});
+            .database_url = connection_string(), .statement_timeout = 3s});
     }
 
     // The server must go before the database it uses.

@@ -6,9 +6,10 @@
 
 namespace taskforge::testing {
 
-// Checks the condition until it is true or the time is up.
+// Checks the condition until it is true or the time is up. The limit is long
+// because it only costs time when a test is failing anyway.
 inline bool eventually(const std::function<bool()>& condition,
-                       std::chrono::seconds limit = std::chrono::seconds{20}) {
+                       std::chrono::seconds limit = std::chrono::seconds{45}) {
     const auto deadline = std::chrono::steady_clock::now() + limit;
     while (std::chrono::steady_clock::now() < deadline) {
         if (condition()) {

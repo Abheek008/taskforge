@@ -119,10 +119,11 @@ TEST_F(MetricsDatabaseTest, WorkerReportsWhatHappened) {
     EXPECT_TRUE(has(R"(leases_expired_total{now="dead",queue="default"})", 1));
     EXPECT_TRUE(has(R"(enqueue_to_start_seconds_count{queue="default"})", 3));
     EXPECT_TRUE(has(R"(worker_slots_busy)", 0));
+    // Measured after the reaper's first pass, so it can arrive last.
+    EXPECT_TRUE(has(R"(queue_depth{queue="other",status="pending"})", 2));
 
     const auto text = metrics->render();
     EXPECT_EQ(value(text, "worker_slots"), 2);
-    EXPECT_EQ(value(text, R"(queue_depth{queue="other",status="pending"})"), 2);
     EXPECT_GE(value(text, R"(oldest_due_job_age_seconds{queue="other"})"), 60);
     EXPECT_LT(value(text, R"(oldest_due_job_age_seconds{queue="other"})"), 120);
     EXPECT_EQ(text.find("made-up-by-client"), std::string::npos);

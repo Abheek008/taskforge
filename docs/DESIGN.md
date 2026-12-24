@@ -383,6 +383,10 @@ A `pqxx::connection` is not thread-safe. Workers own theirs outright; only the A
 
 Shared state is small: the read-only registry, the mutex-guarded table of held jobs, atomic cancel flags and the stop flag. Metrics and logging are internally thread-safe.
 
+### Built so far
+
+Phase 2 has worker threads, the handler registry, polling, guarded complete and fail updates, a fixed 1-second retry delay, reconnection, and a stop that waits for running jobs. Heartbeats, cancellation (`Cancelled`, `cancelled()`, `sleep_for()`), backoff with jitter, the reaper, batches, the shutdown deadline and recovery from an unknown completion belong to Phase 3.
+
 ### Handler interface
 
 ```cpp
@@ -527,10 +531,12 @@ The API has no authentication, so it and PostgreSQL bind to `127.0.0.1` by defau
 
 ```text
 include/taskforge/  job.h  job_json.h  client.h  handler_registry.h  worker.h  config.h
-src/                job.cpp  job_json.cpp  enqueue.cpp  job_repository.cpp  job_service.cpp  worker_pool.cpp
+src/                job.cpp  job_json.cpp  enqueue.cpp  job_repository.cpp  job_service.cpp
+                    handler_registry.cpp  worker_pool.cpp
                     heartbeat.cpp  reaper.cpp  backoff.cpp  http_api.cpp  metrics.cpp
                     config.cpp  connection_pool.cpp  migrate.cpp  main.cpp
 migrations/         001_create_jobs.sql  002_indexes.sql
+examples/           email_notification/
 ```
 
 `taskforge migrate` applies migrations in order, each in its own transaction together with its `schema_migrations` record. An advisory lock stops two runs from overlapping. The SQL is compiled into the binary. A stored checksum detects applied migrations that were edited later, and a database newer than the program is refused.

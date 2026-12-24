@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <map>
 #include <optional>
 #include <string>
 
@@ -23,6 +25,38 @@ TEST(ConfigTest, RejectsMissingDatabaseUrl) {
 
 TEST(ConfigTest, RejectsEmptyDatabaseUrl) {
     EXPECT_THROW(taskforge::load_config(database_url("")), taskforge::ConfigError);
+}
+
+taskforge::Config load_with(std::map<std::string, std::string> settings) {
+    settings.emplace("TASKFORGE_DATABASE_URL", "host=db");
+    return taskforge::load_config([settings](const std::string& name) {
+        const auto found = settings.find(name);
+        return found == settings.end() ? std::nullopt : std::optional(found->second);
+    });
+}
+
+TEST(ConfigTest, HasWorkerDefaults) {
+    const auto config = load_with({});
+    EXPECT_EQ(config.queue, "default");
+    EXPECT_EQ(config.workers, 4);
+    EXPECT_EQ(config.poll_interval, std::chrono::milliseconds{500});
+    EXPECT_EQ(config.lease, std::chrono::seconds{30});
+}
+
+TEST(ConfigTest, ReadsWorkerSettings) {
+    const auto config = load_with({{"TASKFORGE_QUEUE", "email"}, {"TASKFORGE_WORKERS", "8"},
+                                   {"TASKFORGE_POLL_MS", "50"}, {"TASKFORGE_LEASE_MS", "5000"}});
+    EXPECT_EQ(config.queue, "email");
+    EXPECT_EQ(config.workers, 8);
+    EXPECT_EQ(config.poll_interval, std::chrono::milliseconds{50});
+    EXPECT_EQ(config.lease, std::chrono::seconds{5});
+}
+
+TEST(ConfigTest, RejectsBadNumbers) {
+    for (const std::string bad : {"", "0", "-1", "65", "4x", " 4", "99999999999"}) {
+        EXPECT_THROW(load_with({{"TASKFORGE_WORKERS", bad}}), taskforge::ConfigError) << bad;
+    }
+    EXPECT_THROW(load_with({{"TASKFORGE_QUEUE", ""}}), taskforge::ConfigError);
 }
 
 }  // namespace

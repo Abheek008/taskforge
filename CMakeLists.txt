@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.25)
 
+# Lets newer CMake versions drop repeated libraries, which Apple's linker warns about.
+if(POLICY CMP0156)
+    cmake_policy(SET CMP0156 NEW)
+endif()
+
 project(TaskForge
     VERSION 0.1.0
     DESCRIPTION "A durable background job queue built with C++20 and PostgreSQL"
@@ -36,10 +41,12 @@ target_compile_options(taskforge_warnings
 add_library(taskforge_core
     src/config.cpp
     src/enqueue.cpp
+    src/handler_registry.cpp
     src/job.cpp
     src/job_json.cpp
     src/job_repository.cpp
     src/migrate.cpp
+    src/worker_pool.cpp
     ${PROJECT_BINARY_DIR}/generated/bundled_migrations.cpp
 )
 
@@ -53,6 +60,34 @@ target_link_libraries(taskforge_core
         libpqxx::pqxx
         nlohmann_json::nlohmann_json
     PRIVATE
+        spdlog::spdlog
+        taskforge_warnings
+)
+
+# Demo handler, shared by the example, the bundled worker and the tests.
+add_library(taskforge_email_handler
+    examples/email_notification/email_handler.cpp
+)
+
+target_include_directories(taskforge_email_handler
+    PUBLIC
+        ${PROJECT_SOURCE_DIR}/examples
+)
+
+target_link_libraries(taskforge_email_handler
+    PUBLIC
+        taskforge_core
+    PRIVATE
+        taskforge_warnings
+)
+
+add_executable(taskforge_email_example
+    examples/email_notification/main.cpp
+)
+
+target_link_libraries(taskforge_email_example
+    PRIVATE
+        taskforge_email_handler
         taskforge_warnings
 )
 
@@ -63,6 +98,7 @@ add_executable(taskforge
 target_link_libraries(taskforge
     PRIVATE
         taskforge_core
+        taskforge_email_handler
         taskforge_warnings
 )
 
@@ -71,12 +107,16 @@ if(BUILD_TESTING)
         tests/claim_test.cpp
         tests/config_test.cpp
         tests/dependencies_test.cpp
+        tests/email_handler_test.cpp
         tests/enqueue_test.cpp
+        tests/finish_test.cpp
+        tests/handler_registry_test.cpp
         tests/job_json_test.cpp
         tests/job_test.cpp
         tests/migrate_test.cpp
         tests/schema_test.cpp
         tests/support/test_database.cpp
+        tests/worker_pool_test.cpp
     )
 
     target_include_directories(taskforge_tests
@@ -87,6 +127,7 @@ if(BUILD_TESTING)
     target_link_libraries(taskforge_tests
         PRIVATE
             taskforge_core
+            taskforge_email_handler
             taskforge_warnings
             GTest::gtest_main
             httplib::httplib

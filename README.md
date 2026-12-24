@@ -10,8 +10,9 @@ A durable background job queue built with C++20 and PostgreSQL. A job can be add
 | Schema, migrations, test databases | Done |
 | Job model and transactional enqueue | Done |
 | Concurrent job claiming | Done |
-| Workers, REST API | Planned |
-| Heartbeats, retries with backoff, crash recovery, metrics | Planned |
+| Worker pool, handlers, fixed-delay retries | Done |
+| REST API | Planned |
+| Heartbeats, backoff, crash recovery, metrics | Planned |
 
 ## Enqueue a job
 
@@ -26,7 +27,28 @@ taskforge::enqueue(tx, {.type = "order_confirmation",
 tx.commit();  // the order and the job are saved together
 ```
 
-If the transaction rolls back, neither exists. This works only when the `jobs` table is in the same database as your own tables. Nothing runs the jobs yet; that comes with the worker pool.
+If the transaction rolls back, neither exists. This works only when the `jobs` table is in the same database as your own tables.
+
+## Run jobs
+
+```cpp
+#include "taskforge/worker.h"
+
+taskforge::HandlerRegistry handlers;
+handlers.add("order_confirmation", [](taskforge::JobContext& context) -> taskforge::Result {
+    send_email(context.job().payload.at("order_id"));
+    return taskforge::Success{};
+});
+
+taskforge::WorkerPool pool({.database_url = database_url, .workers = 4}, std::move(handlers));
+pool.start();
+// ...
+pool.stop();  // finishes running jobs first
+```
+
+A handler returns `Success`, `Retry` or `Permanent`; an exception counts as `Retry`. **A job can run more than once, so its effects must be safe to repeat.**
+
+**Current limit:** if a worker process dies while running a job, that job stays in `running`. Crash recovery is planned.
 
 ## Setup
 
@@ -83,6 +105,27 @@ set -a; source .env; set +a
 ```
 
 This is safe to repeat: it applies only what is missing. If the database already has a `jobs` table that TaskForge did not create, it stops and changes nothing.
+
+### Try the example
+
+It queues three simulated emails, runs them, and shows a success, a retry and a permanent failure:
+
+```bash
+./build/debug/taskforge_email_example
+```
+
+To run a worker until you press Ctrl-C:
+
+```bash
+./build/debug/taskforge worker
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `TASKFORGE_QUEUE` | `default` | Queue to serve |
+| `TASKFORGE_WORKERS` | 4 | Threads, 1 to 64, each with one connection |
+| `TASKFORGE_POLL_MS` | 500 | Wait between checks when the queue is empty |
+| `TASKFORGE_LEASE_MS` | 30000 | Lease recorded on each claim |
 
 ### Test
 

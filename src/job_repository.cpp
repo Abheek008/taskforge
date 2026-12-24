@@ -85,6 +85,23 @@ Job read_job(const pqxx::row& row) {
     return job;
 }
 
+// Error text comes from anywhere, so it may hold bytes that PostgreSQL refuses.
+// Rejecting it would leave the job stuck in running, so replace them instead.
+std::string storable_text(const std::string& text) {
+    using nlohmann::json;
+    auto clean = json::parse(json(text).dump(-1, ' ', false, json::error_handler_t::replace))
+                     .get<std::string>();
+    std::replace(clean.begin(), clean.end(), '\0', '?');
+    return clean;
+}
+
+const std::string& owner_of(const Job& claimed) {
+    if (!claimed.lease_owner) {
+        throw std::invalid_argument("job was not returned by claim()");
+    }
+    return *claimed.lease_owner;
+}
+
 std::optional<std::int64_t> optional_id(const pqxx::result& rows) {
     if (rows.empty()) {
         return std::nullopt;
@@ -149,6 +166,41 @@ std::vector<Job> JobRepository::claim(const ClaimRequest& request) {
         return std::tuple(-a.priority, a.run_at, a.id) < std::tuple(-b.priority, b.run_at, b.id);
     });
     return jobs;
+}
+
+bool JobRepository::complete(const Job& claimed) {
+    const auto result = tx_.exec(
+        R"(
+            UPDATE jobs
+            SET status = 'done', completed_at = now(), updated_at = now(),
+                lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
+            WHERE id = $1 AND lease_owner = $2 AND attempts = $3 AND status = 'running'
+        )",
+        pqxx::params{claimed.id, owner_of(claimed), claimed.attempts});
+    return result.affected_rows() == 1;
+}
+
+std::optional<JobStatus> JobRepository::fail(const Job& claimed, const Failure& failure) {
+    const auto rows = tx_.exec(
+        R"(
+            UPDATE jobs
+            SET status       = CASE WHEN $4 OR attempts >= max_attempts THEN 'dead' ELSE 'pending' END,
+                completed_at = CASE WHEN $4 OR attempts >= max_attempts THEN now() END,
+                run_at       = CASE WHEN $4 OR attempts >= max_attempts THEN run_at
+                                    ELSE now() + $5 * interval '1 ms' END,
+                last_error   = left($6, 4096),
+                updated_at   = now(),
+                lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
+            WHERE id = $1 AND lease_owner = $2 AND attempts = $3 AND status = 'running'
+            RETURNING status
+        )",
+        pqxx::params{claimed.id, owner_of(claimed), claimed.attempts, failure.permanent,
+                     static_cast<std::int64_t>(failure.retry_delay.count()),
+                     storable_text(failure.error)});
+    if (rows.empty()) {
+        return std::nullopt;
+    }
+    return parse_job_status(rows.one_field().as<std::string>());
 }
 
 }  // namespace taskforge

@@ -141,3 +141,44 @@ So the row lock gives **correctness**, and `SKIP LOCKED` gives **concurrency**.
 ### My notes
 
 _Write the answers, and anything that surprised you, in your own words._
+
+## Phase 2, milestone 5: worker pool, handlers and example
+
+### What changed
+
+- `WorkerPool` runs jobs on several threads; `HandlerRegistry` maps a job type to a function.
+- `JobRepository::complete` and `fail` record the result, only for the current claim.
+- `taskforge_email_example` shows a job's whole life. `taskforge worker` runs until stopped.
+
+### One worker's loop
+
+1. Claim one job and **commit**.
+2. Run the handler with no transaction open.
+3. In a new transaction, mark the job done, pending again or dead.
+4. If there was no job, wait about 500 ms, or until asked to stop.
+
+### Concepts
+
+- **One connection per thread.** A `pqxx::connection` cannot be shared safely. Each thread owns one, so no lock is needed around SQL.
+- **Condition variable.** An idle worker sleeps on one, so `stop()` can wake it at once. A plain sleep would delay shutdown by up to a poll interval.
+- **Fencing.** The final update requires the same owner *and* attempt number. If the job was given to someone else, it changes no rows and the late result is dropped.
+- **`std::variant` results.** A handler must return success, retry or permanent failure, and the compiler rejects anything else.
+- **Exceptions stop at the handler.** One that escapes a thread ends the whole program, so everything is caught, even values that are not `std::exception`.
+- **Signals.** Very little is safe inside a signal handler. Blocking the signals and calling `sigwait` turns them into an ordinary function call.
+- **Jitter.** Each wait varies by 20%, so workers do not all poll at the same moment.
+
+### A bug in a test
+
+One test checked that no transaction was open while a handler ran. It sometimes failed because it counted the test's *own* connection. Giving the worker's connection a name fixed it. A flaky test can be a wrong test, but find the cause before blaming it.
+
+### Questions
+
+1. What goes wrong if the handler runs inside the claim's transaction?
+2. Why is checking `lease_owner` alone not enough?
+3. A worker sends an email, then crashes before step 3. What happens now, and what will happen after Phase 3?
+4. Why is an unknown job type retried rather than marked dead?
+5. Why must signals be blocked before the threads start?
+
+### My notes
+
+_Write the answers, and anything that surprised you, in your own words._

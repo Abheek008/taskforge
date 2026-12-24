@@ -1,11 +1,16 @@
+#include <csignal>
 #include <exception>
 #include <iostream>
 #include <string_view>
+#include <system_error>
+#include <utility>
 
 #include <pqxx/pqxx>
 
+#include "email_notification/email_handler.h"
 #include "taskforge/config.h"
 #include "taskforge/migrate.h"
+#include "taskforge/worker.h"
 
 namespace {
 
@@ -14,6 +19,7 @@ constexpr std::string_view usage =
     "\n"
     "Commands:\n"
     "  migrate   Create or update the database schema\n"
+    "  worker    Run jobs with the demo handlers until interrupted\n"
     "\n"
     "Set TASKFORGE_DATABASE_URL to a PostgreSQL connection string.\n";
 
@@ -31,6 +37,57 @@ int run_migrate() {
     return 0;
 }
 
+// Blocks SIGINT and SIGTERM so that wait() can receive them on this thread.
+// Create it before any other thread, because new threads inherit the block.
+class StopSignals {
+public:
+    StopSignals() {
+        sigemptyset(&signals_);
+        sigaddset(&signals_, SIGINT);
+        sigaddset(&signals_, SIGTERM);
+        set_blocked(SIG_BLOCK);
+    }
+
+    // Returns on the first signal. A second one then ends the process at once.
+    void wait() {
+        int received = 0;
+        const int error = sigwait(&signals_, &received);
+        set_blocked(SIG_UNBLOCK);
+        if (error != 0) {
+            throw std::system_error(error, std::generic_category(), "sigwait");
+        }
+    }
+
+private:
+    void set_blocked(int how) {
+        if (const int error = pthread_sigmask(how, &signals_, nullptr); error != 0) {
+            throw std::system_error(error, std::generic_category(), "pthread_sigmask");
+        }
+    }
+
+    sigset_t signals_{};
+};
+
+int run_worker() {
+    StopSignals stop_signals;
+    const taskforge::Config config = taskforge::load_config();
+
+    taskforge::HandlerRegistry handlers;
+    handlers.add("email_notification", email_notification::send_email);
+
+    taskforge::WorkerPool pool({.database_url = config.database_url,
+                                .queue = config.queue,
+                                .workers = config.workers,
+                                .poll_interval = config.poll_interval,
+                                .lease = config.lease},
+                               std::move(handlers));
+    pool.start();
+    stop_signals.wait();
+    std::cout << "Finishing running jobs. Interrupt again to exit at once.\n" << std::flush;
+    pool.stop();
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -44,6 +101,9 @@ int main(int argc, char* argv[]) {
     try {
         if (command == "migrate") {
             return run_migrate();
+        }
+        if (command == "worker") {
+            return run_worker();
         }
     } catch (const std::exception& error) {
         std::cerr << "taskforge: " << error.what() << "\n";

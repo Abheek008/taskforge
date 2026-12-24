@@ -19,6 +19,12 @@ struct ClaimRequest {
     std::chrono::milliseconds lease{std::chrono::seconds{30}};
 };
 
+struct Failure {
+    std::string error;
+    bool permanent{false};  // true: do not try again
+    std::chrono::milliseconds retry_delay{0};
+};
+
 // The SQL for the jobs table, one statement per function. It runs in a
 // transaction that the caller owns, and never begins, commits or rolls back.
 class JobRepository {
@@ -41,6 +47,18 @@ public:
     // Commit before running the jobs: until then their rows stay locked, and a
     // rollback or lost connection makes them pending again.
     std::vector<Job> claim(const ClaimRequest& request);
+
+    // Both finish a job returned by claim(). They change it only if that claim
+    // is still the current one: the owner and attempt number must match. This
+    // is what stops a worker that lost its job from overwriting the new owner.
+
+    // Marks the job done. Returns false if the claim is no longer current.
+    bool complete(const Job& claimed);
+
+    // Makes the job pending again after the delay, or dead if the failure is
+    // permanent or no attempts are left. Returns the new status, or nothing if
+    // the claim is no longer current.
+    std::optional<JobStatus> fail(const Job& claimed, const Failure& failure);
 
 private:
     pqxx::transaction_base& tx_;

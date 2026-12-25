@@ -1,5 +1,8 @@
 #include "email_notification/email_handler.h"
 
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -21,6 +24,15 @@ taskforge::Result send_email(taskforge::JobContext& context) {
     const auto subject = text_field(job.payload, "subject");
     if (to.empty() || subject.empty()) {
         return taskforge::Permanent{"payload needs \"to\" and \"subject\""};
+    }
+
+    // Lets you watch a job while it runs. At most a minute.
+    const auto take_ms = job.payload.find("take_ms");
+    if (take_ms != job.payload.end() && take_ms->is_number_integer()) {
+        const auto wanted = std::clamp<std::int64_t>(take_ms->get<std::int64_t>(), 0, 60'000);
+        if (!context.sleep_for(std::chrono::milliseconds{wanted})) {
+            return taskforge::Cancelled{};
+        }
     }
 
     const auto fail_times = job.payload.find("fail_times");

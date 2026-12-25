@@ -111,4 +111,4 @@ GitHub Actions runs these for every pull request and for `main`:
 
 On Linux, `TASKFORGE_REQUIRE_DB=1` turns a skipped database test into a failure.
 
-**Not run in CI:** the 60-run chaos series, the full benchmarks, the Grafana dashboard, and the optimised build. They were run by hand on macOS.
+**Not run in CI:** the 60-run chaos series, the full benchmarks, the Grafana dashboard, the web page in a browser (only that it is served, and its API), and the optimised build. They were run by hand on macOS.

@@ -187,3 +187,13 @@ Jobs are still enqueued inside the caller's transaction, which is the point of T
 | **Give background threads the same deadline as handlers** | The process always ends in time | It may leave without closing its connections |
 | Wait for them | Tidy | Never ends if the network has silently stopped |
 | Set TCP timeouts only | Also helps running workers | Differs between systems, and still takes many seconds |
+
+## 22. The web dashboard is plain files served by the API
+
+| Option | For | Against |
+|---|---|---|
+| **HTML, CSS and JavaScript inside the program** | Nothing to install, build or host; same address as the API, so no cross-site access to allow | Drawing code is written by hand |
+| React or similar | Familiar, and better for a large interface | A second toolchain and hundreds of packages for one page |
+| Grafana only | Already there; good for trends | Cannot show, add or retry a single job |
+
+An admin page was left out in Phase 4. It was added because logs and Grafana did not show what happens to a single job. The page polls instead of using WebSockets, because one small query a second is cheap and has no connection to repair. **Revisit if** many people use it at once.

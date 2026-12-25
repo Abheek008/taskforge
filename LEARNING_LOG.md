@@ -369,3 +369,28 @@ _Write the answers, and anything that surprised you, in your own words._
 ### My notes
 
 _Write the answers, and anything that surprised you, in your own words._
+
+## Phase 7: a web dashboard and readable output
+
+### What changed
+
+- A web page, served by the API, that shows each job moving from waiting to done.
+- Logs that read as sentences in a terminal, and stay JSON for machines.
+- One command that starts everything.
+
+### Concepts
+
+- **Output has two kinds of reader.** Programs want JSON; people want "Job 7 failed on attempt 2: timeout. Next try in 1.5 s." The program checks whether it writes to a terminal and chooses.
+- **Text from others is never HTML.** Anyone can add a job named `<img onerror=...>`. The page uses `textContent`, so it stays text. The Content Security Policy is there in case one place forgets.
+- **Counting is not free.** Counting all done jobs would read the whole table every second. Counting among the newest 10,000 has a fixed cost, and the page says that it does so.
+- **A log line can be forged.** An error text with a line break could fake a second line, so control characters are replaced.
+
+### Questions
+
+1. Why does the dashboard poll instead of using WebSockets?
+2. Why is "Done" not the total of all done jobs, and what would it cost to make it so?
+3. What could a hostile job type do if the page used `innerHTML`?
+
+### My notes
+
+_Write the answers, and anything that surprised you, in your own words._

@@ -521,7 +521,9 @@ A dead job keeps its last error, number of attempts, and its created, started an
 
 ## 8. Observability
 
-**Logs** are one JSON object per line: `ts`, `level`, `event`, and, where they apply, `worker_id`, `job_id`, `queue`, `type`, `attempt`, `status` and `error`. Payloads, connection strings and idempotency keys are never logged.
+**Logs** are one JSON object per line, or a sentence for each event in a terminal: `ts`, `level`, `event`, and, where they apply, `worker_id`, `job_id`, `queue`, `type`, `attempt`, `status` and `error`. Payloads, connection strings and idempotency keys are never logged. Successful `GET` requests are logged at `debug` only, because dashboards repeat them.
+
+**The web dashboard** is three static files, compiled into the program and served by the API. It asks the API about once a second while its tab is visible, and waits longer if answers are slow, so that it spends at most a tenth of its time asking. See decision 22.
 
 | Metric (prefix `taskforge_`) | Type | Labels |
 |---|---|---|
@@ -556,7 +558,11 @@ A worker process serves one queue; run more processes for more queues.
 
 ## 10. Security
 
-The API requires `Content-Type: application/json`, which stops other web pages from posting jobs through a user's browser. Payload depth is limited to 64 levels because copying or writing JSON recurses. The API has no authentication, so it and PostgreSQL bind to `127.0.0.1` by default. SQL always uses parameters. Bodies are limited to 256 KiB. Payloads are stored unencrypted, so they should carry references rather than secrets. PostgreSQL's errors about a malformed connection string can quote the password, so they are replaced. [LIMITATIONS.md](LIMITATIONS.md#security) lists what is not protected.
+The API requires `Content-Type: application/json`, which stops other web pages from posting jobs through a user's browser. Payload depth is limited to 64 levels because copying or writing JSON recurses. The API has no authentication, so it and PostgreSQL bind to `127.0.0.1` by default. SQL always uses parameters. Bodies are limited to 256 KiB. Payloads are stored unencrypted, so they should carry references rather than secrets. PostgreSQL's errors about a malformed connection string can quote the password, so they are replaced.
+
+The dashboard shows text chosen by whoever adds jobs, so it never inserts it as HTML. As a second barrier, its Content Security Policy allows no inline script, nothing from other sites, and no embedding in another page.
+
+[LIMITATIONS.md](LIMITATIONS.md#security) lists what is not protected.
 
 ## 11. Code layout
 
@@ -570,7 +576,8 @@ src/                job_repository.cpp   all SQL about jobs
                     maintenance.cpp      reaper and queue measurements
                     listener.cpp         LISTEN
                     job_service.cpp      transactions for the API
-                    http_api.cpp         REST API
+                    http_api.cpp         REST API, and serves dashboard/
+dashboard/          the web page, compiled into the program
 migrations/         SQL files, compiled into the program
 examples/           orders_app/ and email_notification/
 tests/              one file for each subject; chaos/ for the fault scripts

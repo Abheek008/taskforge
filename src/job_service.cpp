@@ -75,6 +75,10 @@ std::vector<Job> JobService::list(const JobFilter& filter) {
     return run([&](pqxx::work& tx) { return JobRepository(tx).list(filter); });
 }
 
+std::vector<QueueStats> JobService::queues(int done_window) {
+    return run([&](pqxx::work& tx) { return JobRepository(tx).queue_stats(done_window); });
+}
+
 std::optional<Job> JobService::retry(std::int64_t id, int extra_attempts) {
     return run([&](pqxx::work& tx) {
         JobRepository repository(tx);

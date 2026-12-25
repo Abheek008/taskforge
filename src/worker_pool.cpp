@@ -117,6 +117,9 @@ bool WorkerPool::stop(std::chrono::milliseconds grace) {
     }
     stop_requested_.notify_all();
     job_announced_.notify_all();
+    if (!threads_.empty()) {
+        log_event(spdlog::level::info, "worker_stopping", {{"worker_id", id_}});
+    }
 
     bool finished = wait_for_workers(now + grace * 4 / 5);
     if (!finished) {
@@ -261,6 +264,13 @@ bool WorkerPool::run_next(pqxx::connection& connection) {
         metrics_->waited(job.queue, waited.count());
     }
     metrics_->started();
+    // Logged first, so that a handler which crashes the process can be found.
+    log_event(spdlog::level::info, "job_started",
+              {{"worker_id", id_},
+               {"job_id", job.id},
+               {"queue", job.queue},
+               {"type", job.type},
+               {"attempt", job.attempts}});
     const auto began = std::chrono::steady_clock::now();
     const Result result = run_handler(job, hold.cancellation());
     const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
@@ -360,6 +370,9 @@ void WorkerPool::report(const Job& job, const std::optional<Failure>& failure, b
         metrics_->failed(job.queue, metric_type(job), *status);
         fields["status"] = to_string(*status);
         fields["error"] = failure->error;
+        if (*status == JobStatus::Pending) {
+            fields["retry_in_ms"] = failure->retry_delay.count();
+        }
         log_event(spdlog::level::warn, "job_failed", fields);
     } else if (give_back) {
         metrics_->given_back(job.queue);

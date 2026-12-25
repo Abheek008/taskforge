@@ -25,7 +25,7 @@ constexpr std::string_view usage =
     "\n"
     "Commands:\n"
     "  migrate   Create or update the database schema\n"
-    "  api       Serve the REST API until interrupted\n"
+    "  api       Serve the REST API and the web dashboard until interrupted\n"
     "  worker    Run jobs with the demo handlers until interrupted\n"
     "\n"
     "Set TASKFORGE_DATABASE_URL to a PostgreSQL connection string.\n";
@@ -47,7 +47,7 @@ int run_migrate() {
 int run_api() {
     taskforge::StopSignals stop_signals;
     const taskforge::Config config = taskforge::load_config();
-    taskforge::configure_logging(config.log_level);
+    taskforge::configure_logging(config.log_level, config.log_format);
 
     taskforge::ConnectionPool pool({.database_url = config.database_url, .size = config.api_pool_size});
     taskforge::JobService service(pool, config.notify);

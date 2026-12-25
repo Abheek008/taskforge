@@ -47,6 +47,9 @@ public:
 
     std::vector<Job> list(const JobFilter& filter);
 
+    // See JobRepository::queue_stats(). Sorted by name.
+    std::vector<QueueStats> queues(int done_window);
+
     // Makes a dead job pending again. Returns the job, or nothing if there is no
     // such job. Throws NotDead if it has another status, or OutcomeUnknown.
     std::optional<Job> retry(std::int64_t id, int extra_attempts);

@@ -385,33 +385,43 @@ std::vector<ReapedJob> JobRepository::reap(int limit, const BackoffPolicy& backo
     return reaped;
 }
 
-std::vector<QueueStats> JobRepository::queue_stats() {
-    // Done jobs are left out: there can be millions, and no index covers them.
+std::vector<QueueStats> JobRepository::queue_stats(int done_window) {
     // One branch per status lets each use its own partial index.
     const auto rows = tx_.exec(R"(
         SELECT queue,
                coalesce(sum(jobs) FILTER (WHERE status = 'pending'), 0)::bigint,
                coalesce(sum(jobs) FILTER (WHERE status = 'running'), 0)::bigint,
                coalesce(sum(jobs) FILTER (WHERE status = 'dead'), 0)::bigint,
-               coalesce(extract(epoch FROM now() - min(oldest_due)), 0)::float8
+               coalesce(extract(epoch FROM now() - min(oldest_due)), 0)::float8,
+               coalesce(sum(scheduled), 0)::bigint,
+               coalesce(sum(jobs) FILTER (WHERE status = 'done'), 0)::bigint
         FROM (
             SELECT queue, 'pending' AS status, count(*) AS jobs,
-                   min(run_at) FILTER (WHERE run_at <= now()) AS oldest_due
+                   min(run_at) FILTER (WHERE run_at <= now()) AS oldest_due,
+                   count(*) FILTER (WHERE run_at > now()) AS scheduled
             FROM jobs WHERE status = 'pending' GROUP BY queue
             UNION ALL
-            SELECT queue, 'running', count(*), NULL FROM jobs WHERE status = 'running' GROUP BY queue
+            SELECT queue, 'running', count(*), NULL, NULL FROM jobs WHERE status = 'running' GROUP BY queue
             UNION ALL
-            SELECT queue, 'dead', count(*), NULL FROM jobs WHERE status = 'dead' GROUP BY queue
+            SELECT queue, 'dead', count(*), NULL, NULL FROM jobs WHERE status = 'dead' GROUP BY queue
+            UNION ALL
+            SELECT queue, 'done', count(*), NULL, NULL
+            FROM (SELECT queue, status FROM jobs ORDER BY id DESC LIMIT $1) AS newest
+            WHERE status = 'done' GROUP BY queue
         ) AS counts
         GROUP BY queue
-    )");
+        ORDER BY queue
+    )",
+                               pqxx::params{done_window});
     std::vector<QueueStats> stats;
     for (const auto& row : rows) {
         stats.push_back({.queue = row[0].as<std::string>(),
                          .pending = row[1].as<std::int64_t>(),
                          .running = row[2].as<std::int64_t>(),
                          .dead = row[3].as<std::int64_t>(),
-                         .oldest_due_seconds = row[4].as<double>()});
+                         .oldest_due_seconds = row[4].as<double>(),
+                         .scheduled = row[5].as<std::int64_t>(),
+                         .recent_done = row[6].as<std::int64_t>()});
     }
     return stats;
 }

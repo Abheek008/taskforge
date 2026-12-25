@@ -8,7 +8,7 @@
 
 namespace taskforge {
 
-// The REST API described in docs/API.md. It has no authentication, so keep it
+// The REST API described in docs/API.md, and the web dashboard at "/". It has no authentication, so keep it
 // on a loopback address.
 class HttpApi {
 public:

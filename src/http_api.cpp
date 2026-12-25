@@ -15,6 +15,7 @@
 
 #include <httplib.h>
 
+#include "dashboard.h"
 #include "http_server.h"
 #include "log_event.h"
 #include "taskforge/job_json.h"
@@ -28,6 +29,8 @@ using nlohmann::json;
 
 constexpr int default_page_size = 50;
 constexpr int max_page_size = 100;
+// Done jobs are counted among this many of the newest jobs; see queue_stats().
+constexpr int done_window = 10'000;
 
 // Requiring this type also stops web pages from posting here through a user's
 // browser: a cross-site JSON request needs permission that we never give.
@@ -154,6 +157,31 @@ void list_jobs(JobService& service, const Request& request, Response& response) 
               });
 }
 
+void list_queues(JobService& service, Response& response) {
+    json queues = json::array();
+    for (const auto& queue : service.queues(done_window)) {
+        queues.push_back({{"queue", queue.queue},
+                          {"pending", queue.pending},
+                          {"scheduled", queue.scheduled},
+                          {"running", queue.running},
+                          {"dead", queue.dead},
+                          {"recent_done", queue.recent_done},
+                          {"oldest_due_seconds", queue.oldest_due_seconds}});
+    }
+    send_json(response, 200, {{"queues", std::move(queues)}, {"recent_jobs", done_window}});
+}
+
+void send_dashboard_file(const DashboardFile& file, Response& response) {
+    // The page may load nothing from elsewhere, run no inline script, and not be
+    // placed inside another site's page, where its buttons could be disguised.
+    response.set_header("Content-Security-Policy",
+                        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                        "img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    response.set_header("X-Content-Type-Options", "nosniff");
+    response.set_header("Cache-Control", "no-cache");
+    response.set_content(file.content, file.content_type);
+}
+
 void send_exception(const std::exception_ptr& exception, Response& response) {
     try {
         std::rethrow_exception(exception);
@@ -193,7 +221,9 @@ HttpApi::HttpApi(JobService& service, int threads, const std::shared_ptr<Metrics
         send_exception(error, response);
     });
     server.set_logger([](const Request& request, const Response& response) {
-        log_event(spdlog::level::info, "http_request",
+        // Dashboards and monitoring read all the time, which would hide the rest.
+        const bool routine = request.method == "GET" && response.status < 400;
+        log_event(routine ? spdlog::level::debug : spdlog::level::info, "http_request",
                   {{"method", request.method}, {"path", request.path}, {"status", response.status}});
     });
     impl_->server.add_monitoring(metrics);
@@ -210,6 +240,12 @@ HttpApi::HttpApi(JobService& service, int threads, const std::shared_ptr<Metrics
     server.Post("/v1/jobs/:id/retry", [&service](const Request& request, Response& response) {
         retry_job(service, request, response);
     });
+    server.Get("/v1/queues",
+               [&service](const Request&, Response& response) { list_queues(service, response); });
+    for (const auto& file : dashboard_files()) {
+        server.Get(file.path,
+                   [&file](const Request&, Response& response) { send_dashboard_file(file, response); });
+    }
     server.Get("/readyz", [&service](const Request&, Response& response) {
         if (service.ready()) {
             send_json(response, 200, {{"status", "ok"}});
@@ -222,7 +258,9 @@ HttpApi::HttpApi(JobService& service, int threads, const std::shared_ptr<Metrics
 HttpApi::~HttpApi() = default;
 
 int HttpApi::start(const std::string& host, int port) {
-    return impl_->server.start(host, port);
+    const int used = impl_->server.start(host, port);
+    log_event(spdlog::level::info, "api_ready", {{"url", "http://" + host + ":" + std::to_string(used)}});
+    return used;
 }
 
 void HttpApi::stop() {

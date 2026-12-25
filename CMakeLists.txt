@@ -27,6 +27,7 @@ endif()
 include(CTest)
 include(cmake/Dependencies.cmake)
 include(cmake/EmbedMigrations.cmake)
+include(cmake/EmbedDashboard.cmake)
 
 # Warning flags for our own targets only, not for third-party code.
 add_library(taskforge_warnings INTERFACE)
@@ -61,11 +62,14 @@ add_library(taskforge_core
     src/worker_pool.cpp
     src/worker_process.cpp
     ${PROJECT_BINARY_DIR}/generated/bundled_migrations.cpp
+    ${PROJECT_BINARY_DIR}/generated/dashboard_files.cpp
 )
 
 target_include_directories(taskforge_core
     PUBLIC
         ${PROJECT_SOURCE_DIR}/include
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src  # for the generated files
 )
 
 target_link_libraries(taskforge_core
@@ -166,6 +170,7 @@ if(BUILD_TESTING)
         tests/job_json_test.cpp
         tests/job_test.cpp
         tests/listener_test.cpp
+        tests/log_test.cpp
         tests/metrics_test.cpp
         tests/migrate_test.cpp
         tests/model_test.cpp
@@ -179,6 +184,7 @@ if(BUILD_TESTING)
     target_include_directories(taskforge_tests
         PRIVATE
             ${PROJECT_SOURCE_DIR}/tests
+            ${PROJECT_SOURCE_DIR}/src  # for log_event.h
     )
 
     target_link_libraries(taskforge_tests
@@ -188,6 +194,7 @@ if(BUILD_TESTING)
             taskforge_warnings
             GTest::gtest_main
             httplib::httplib
+            spdlog::spdlog
     )
 
     target_compile_definitions(taskforge_tests

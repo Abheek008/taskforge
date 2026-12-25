@@ -8,6 +8,7 @@ Settings are environment variables. They are read once at start, and a wrong val
 |---|---|---|
 | `TASKFORGE_DATABASE_URL` | Required | PostgreSQL connection string. Add `connect_timeout=5`, and on a network `keepalives_idle=10 keepalives_interval=5 keepalives_count=3`, so that lost connections are noticed |
 | `TASKFORGE_LOG_LEVEL` | `info` | `debug`, `info`, `warning` or `error` |
+| `TASKFORGE_LOG_FORMAT` | `auto` | `text` writes sentences, `json` one JSON object per line, and `auto` sentences in a terminal and JSON everywhere else |
 | `TASKFORGE_NOTIFY` | 1 | Announce new jobs, and wake idle workers when one is announced; 0 turns it off. Set the same value for the API and the workers |
 | `TASKFORGE_HTTP_HOST` | `127.0.0.1` | Address for the API and for `/metrics` |
 
@@ -44,7 +45,11 @@ A worker process uses its number of threads plus 3 connections. PostgreSQL allow
 | `TASKFORGE_TEST_DB` | Server on which tests create and remove their own databases |
 | `TASKFORGE_REQUIRE_DB` | 1 makes database tests fail instead of being skipped |
 
-## Dashboard
+## Web dashboard
+
+`taskforge api` serves it at its own address, so it needs no settings. `scripts/start.sh` runs the API and one worker together.
+
+## Grafana
 
 This starts Prometheus and Grafana, about 640 MB to download the first time:
 

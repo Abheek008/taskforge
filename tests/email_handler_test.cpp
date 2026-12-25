@@ -30,4 +30,13 @@ TEST(EmailHandlerTest, FailsTheRequestedNumberOfTimes) {
     EXPECT_TRUE(std::holds_alternative<taskforge::Success>(send(payload, 3)));
 }
 
+TEST(EmailHandlerTest, StopsEarlyWhenCancelled) {
+    taskforge::Job job;
+    job.payload = {{"to", "a@b.c"}, {"subject", "s"}, {"take_ms", 60000}};
+    taskforge::Cancellation cancellation;
+    cancellation.cancel(taskforge::CancelReason::Shutdown);
+    taskforge::JobContext context(job, cancellation);
+    EXPECT_TRUE(std::holds_alternative<taskforge::Cancelled>(email_notification::send_email(context)));
+}
+
 }  // namespace

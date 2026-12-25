@@ -86,6 +86,12 @@ Config load_config(const SettingLookup& lookup) {
         }
         config.log_level = *level;
     }
+    if (const auto format = lookup("TASKFORGE_LOG_FORMAT")) {
+        if (*format != "auto" && *format != "text" && *format != "json") {
+            throw ConfigError("TASKFORGE_LOG_FORMAT must be auto, text or json");
+        }
+        config.log_format = *format;
+    }
     config.api_pool_size = read_integer(lookup, "TASKFORGE_API_POOL_SIZE", config.api_pool_size, 1, 64);
     return config;
 }

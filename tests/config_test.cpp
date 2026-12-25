@@ -73,6 +73,7 @@ TEST(ConfigTest, RejectsBadNumbers) {
     EXPECT_THROW(load_with({{"TASKFORGE_QUEUE", ""}}), taskforge::ConfigError);
     EXPECT_THROW(load_with({{"TASKFORGE_HTTP_PORT", "65536"}}), taskforge::ConfigError);
     EXPECT_THROW(load_with({{"TASKFORGE_HTTP_HOST", ""}}), taskforge::ConfigError);
+    EXPECT_THROW(load_with({{"TASKFORGE_LOG_FORMAT", "xml"}}), taskforge::ConfigError);
 }
 
 }  // namespace

@@ -71,7 +71,8 @@ int run() {
     pqxx::connection connection(config.database_url);
     const auto queue = new_queue_name();
     const auto ids = enqueue_emails(connection, queue);
-    std::cout << "Enqueued " << ids.size() << " jobs\n";
+    std::cout << "Saved 3 email jobs: a normal one, one whose first try fails, and one without a recipient.\n"
+                 "Starting 2 worker threads:\n";
 
     taskforge::HandlerRegistry handlers;
     handlers.add("email_notification", email_notification::send_email);
@@ -87,11 +88,16 @@ int run() {
     }
     pool.stop();
 
+    std::cout << "How each job ended:\n";
     for (const auto& job : jobs) {
-        std::cout << "Job " << job.id << ": " << to_string(job.status) << " after " << job.attempts
-                  << " attempt(s)";
+        const std::string tries = std::to_string(job.attempts) + (job.attempts == 1 ? " try" : " tries");
+        if (job.status == taskforge::JobStatus::Done) {
+            std::cout << "  Job " << job.id << " was sent after " << tries;
+        } else {
+            std::cout << "  Job " << job.id << " was given up after " << tries;
+        }
         if (job.last_error) {
-            std::cout << ", last error: " << *job.last_error;
+            std::cout << ". Its last error was: " << *job.last_error;
         }
         std::cout << "\n";
     }

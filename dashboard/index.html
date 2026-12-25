@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskForge</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>TaskForge</h1>
+  <p id="connection" role="status">Connecting</p>
+  <button id="open-new" class="primary" type="button">New job</button>
+</header>
+
+<main>
+  <p id="problem" class="notice" role="status" hidden></p>
+
+  <section aria-label="Jobs by status">
+    <div class="flow">
+      <button type="button" class="stage pending" data-status="pending">
+        <span class="name">Waiting</span><strong id="count-pending">–</strong>
+        <span class="hint" id="hint-pending">Saved, not started yet</span>
+      </button>
+      <span class="arrow" aria-hidden="true"></span>
+      <button type="button" class="stage running" data-status="running">
+        <span class="name">Running</span><strong id="count-running">–</strong>
+        <span class="hint">A worker has it now</span>
+      </button>
+      <span class="arrow" aria-hidden="true"></span>
+      <button type="button" class="stage done" data-status="done">
+        <span class="name">Done</span><strong id="count-done">–</strong>
+        <span class="hint" id="hint-done">Finished successfully</span>
+      </button>
+      <span class="gap" aria-hidden="true"></span>
+      <button type="button" class="stage dead" data-status="dead">
+        <span class="name">Dead</span><strong id="count-dead">–</strong>
+        <span class="hint">Gave up; you can retry it</span>
+      </button>
+    </div>
+    <p class="explain">A job that fails goes back to Waiting and is tried again after a pause. After its last try, or if trying again can’t help, it is Dead.</p>
+  </section>
+
+  <section class="try">
+    <h2>Try it</h2>
+    <p>Each button saves one demo email job. Watch it move through the stages above. No real email is sent.</p>
+    <div class="buttons" id="examples"></div>
+    <p id="sent" role="status"></p>
+  </section>
+
+  <section>
+    <div class="heading">
+      <h2>Jobs</h2>
+      <form id="filters">
+        <label>Status
+          <select id="filter-status">
+            <option value="">All</option>
+            <option value="pending">Waiting</option>
+            <option value="running">Running</option>
+            <option value="done">Done</option>
+            <option value="dead">Dead</option>
+          </select>
+        </label>
+        <label>Queue
+          <select id="filter-queue"><option value="">All</option></select>
+        </label>
+        <label>Job number
+          <input id="find-id" inputmode="numeric" autocomplete="off" placeholder="Such as 42">
+        </label>
+        <button type="submit">Open</button>
+      </form>
+    </div>
+    <div class="scroll">
+      <table class="jobs">
+        <thead><tr><th>Job</th><th>Type</th><th>Queue</th><th>Status</th><th>Tries</th><th>What is happening</th><th>Saved</th></tr></thead>
+        <tbody id="jobs"></tbody>
+      </table>
+    </div>
+    <p id="no-jobs" class="empty" hidden>No jobs here yet.</p>
+    <div class="pager">
+      <button id="newest" type="button" hidden>Newest</button>
+      <button id="older" type="button" hidden>Older</button>
+    </div>
+  </section>
+
+  <div class="columns">
+    <section>
+      <h2>Waiting and running, last 5 minutes</h2>
+      <p class="legend"><span class="key pending"></span>Waiting <span class="key running"></span>Running</p>
+      <div id="chart"><svg id="plot" role="img" aria-label="Waiting and running jobs over time"></svg><div id="tip" hidden></div></div>
+      <p class="small">Recorded while this page is open.</p>
+      <details><summary>Show as a table</summary>
+        <table><thead><tr><th>Time</th><th>Waiting</th><th>Running</th></tr></thead><tbody id="samples"></tbody></table>
+      </details>
+    </section>
+    <section>
+      <h2>Queues</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Queue</th><th>Waiting</th><th>Running</th><th>Done</th><th>Dead</th><th>Longest wait</th></tr></thead>
+          <tbody id="queues"></tbody>
+        </table>
+      </div>
+      <p id="done-note" class="small"></p>
+    </section>
+  </div>
+</main>
+
+<dialog id="job" aria-labelledby="job-title">
+  <div class="heading"><h2 id="job-title"></h2><button id="job-close" type="button">Close</button></div>
+  <p id="job-now"></p>
+  <button id="job-retry" class="primary" type="button" hidden>Retry with 5 more tries</button>
+  <p id="job-error" class="error" role="alert"></p>
+  <h3>What happened</h3>
+  <ol id="job-story"></ol>
+  <h3>Payload</h3>
+  <pre id="job-payload"></pre>
+  <details><summary>All fields</summary><dl id="job-fields"></dl></details>
+</dialog>
+
+<dialog id="new" aria-labelledby="new-title">
+  <form id="new-form">
+    <div class="heading"><h2 id="new-title">New job</h2><button id="new-close" type="button">Close</button></div>
+    <label>Type <input id="new-type" value="email_notification" required maxlength="128" autocomplete="off"></label>
+    <p class="small">Which handler runs it. The demo worker only knows email_notification.</p>
+    <label>Payload, as a JSON object
+      <textarea id="new-payload" rows="5" spellcheck="false">{
+  "to": "you@example.com",
+  "subject": "Hello"
+}</textarea></label>
+    <div class="fields">
+      <label>Queue <input id="new-queue" value="default" required maxlength="128" autocomplete="off"></label>
+      <label>Start after, seconds <input id="new-delay" type="number" min="0" value="0" required></label>
+      <label>Priority <input id="new-priority" type="number" min="-1000" max="1000" value="0" required></label>
+      <label>Most tries <input id="new-attempts" type="number" min="1" max="100" value="5" required></label>
+    </div>
+    <p id="new-error" class="error" role="alert"></p>
+    <button class="primary" type="submit">Save job</button>
+  </form>
+</dialog>
+</body>
+</html>

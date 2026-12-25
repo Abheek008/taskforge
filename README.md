@@ -6,7 +6,7 @@ A durable background job queue in C++20 that lives inside PostgreSQL. A job is s
 
 **Status:** version 0.1, a learning project. It is tested hard, but nobody has run it in production. Please read the [limitations](docs/LIMITATIONS.md) first.
 
-![TaskForge's dashboard while one queue's worker is killed and later replaced](docs/images/dashboard.jpg)
+![TaskForge's Grafana dashboard while one queue's worker is killed and later replaced](docs/images/dashboard.jpg)
 
 *Real traffic on two queues for five minutes. The worker for `reports` was killed, 559 jobs piled up, and a new worker cleared them in half a minute. The dead jobs are of an unknown type, sent on purpose.*
 
@@ -51,6 +51,22 @@ Starting two workers:
 Result: 2 orders, 2 finished jobs, 2 emails
 ```
 
+Then start the web dashboard and a worker, and try it yourself:
+
+```bash
+scripts/start.sh
+```
+
+It opens <http://127.0.0.1:8080>. Each "Try it" button saves a real job that works, fails or takes a while, and the page shows what happens to it. Press Ctrl-C to stop.
+
+![The web dashboard: jobs waiting, running, done and dead, with buttons that add demo jobs](docs/images/web-dashboard.jpg)
+
+**See a crash being repaired:** press "Takes 15 seconds", then kill the worker from another terminal. The script starts a new worker, which takes the job over when its 30-second lease runs out and runs it again.
+
+```bash
+pkill -9 -f 'taskforge worker'
+```
+
 ## Features
 
 - **Transactional enqueue** in your own database transaction, with idempotency keys against duplicates
@@ -61,7 +77,8 @@ Result: 2 orders, 2 finished jobs, 2 emails
 - **Delays and priorities,** with a rule that keeps low priorities from waiting for ever
 - **Fast starts** with `LISTEN/NOTIFY`, and polling as the safety net
 - **Graceful shutdown** that finishes or hands back running jobs before a deadline
-- **REST API,** Prometheus metrics, a Grafana dashboard and structured logs
+- **Web dashboard** to watch, add and retry jobs, served by the API with nothing else to install
+- **REST API,** Prometheus metrics, a Grafana dashboard, and logs as sentences in a terminal or JSON elsewhere
 
 ## How it works
 
@@ -144,6 +161,8 @@ For programs that do not use the C++ library. A job posted here is saved in its 
 ./build/debug/taskforge api
 ```
 
+This also serves the web dashboard at <http://127.0.0.1:8080>.
+
 ```bash
 curl -i http://127.0.0.1:8080/v1/jobs -H 'Content-Type: application/json' -d '{"type": "email_notification", "payload": {"to": "asha@example.com", "subject": "Hello"}, "idempotency_key": "hello-asha"}'
 ```
@@ -199,7 +218,7 @@ set -a; source .env; set +a
 ./build/debug/taskforge worker
 ```
 
-[CONFIGURATION.md](docs/CONFIGURATION.md) lists every setting, and shows how to start the dashboard.
+[CONFIGURATION.md](docs/CONFIGURATION.md) lists every setting, and shows how to start Grafana.
 
 If CMake cannot find PostgreSQL, tell it where libpq is: `cmake --preset debug -DPostgreSQL_ROOT=/path/to/libpq`.
 

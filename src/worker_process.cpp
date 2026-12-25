@@ -14,7 +14,7 @@ namespace taskforge {
 
 int run_worker_process(const Config& config, HandlerRegistry handlers) {
     StopSignals stop_signals;
-    configure_logging(config.log_level);
+    configure_logging(config.log_level, config.log_format);
 
     const auto metrics = std::make_shared<Metrics>();
     WorkerPool pool({.database_url = config.database_url,

@@ -29,9 +29,16 @@ TaskForge is a learning project. It has been tested with real crashes and faults
 - **NOTIFY limits very high enqueue rates.** Turn it off above a few thousand jobs a second.
 - **Listing jobs by a rare combination** can read the whole table.
 
+## Web dashboard
+
+- **It cannot cancel, change or delete a job,** because the API cannot.
+- **Its chart covers only the time the page has been open.** Use Grafana for history.
+- **It shows a job's latest state,** not each earlier try, because the table keeps no history.
+- **It has no automated browser tests.** The API behind it does.
+
 ## Security
 
-- **The API has no login.** Anyone who can reach it can read every payload, add jobs and retry dead ones. It listens on `127.0.0.1` by default. Do not expose it; put an authenticating proxy in front if others need it.
+- **The API and the web dashboard have no login.** Anyone who can reach them can read every payload, add jobs and retry dead ones. They listen on `127.0.0.1` by default. Do not expose them; put an authenticating proxy in front if others need it.
 - **Other programs and users on the same computer can reach it.** So could a web page that uses DNS rebinding; requiring a JSON content type stops only simpler attacks.
 - **Payloads, error texts and idempotency keys are stored as plain text.** Store references instead of secrets. Error texts from handlers are visible through the API.
 - **There is no rate limit.** A client can fill the table, and many slow connections can occupy the API's threads. Body size, nesting, reading time and query time are limited.
@@ -41,4 +48,4 @@ What is in place: every value reaches SQL as a parameter, input is checked befor
 
 ## Out of scope
 
-Cron schedules, jobs that depend on other jobs, limits for each queue across processes, more than one customer on one installation, clients in other languages, and an admin page.
+Cron schedules, jobs that depend on other jobs, limits for each queue across processes, more than one customer on one installation, and clients in other languages.

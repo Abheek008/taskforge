@@ -63,6 +63,8 @@ struct QueueStats {
     std::int64_t running{};
     std::int64_t dead{};
     double oldest_due_seconds{};  // zero if no job is due
+    std::int64_t scheduled{};     // the part of pending that is not due yet
+    std::int64_t recent_done{};   // see queue_stats()
 };
 
 struct JobFilter {
@@ -132,8 +134,10 @@ public:
     // places at once: jobs that another transaction has locked are skipped.
     std::vector<ReapedJob> reap(int limit, const BackoffPolicy& backoff);
 
-    // Counts unfinished and dead jobs in every queue that has any.
-    std::vector<QueueStats> queue_stats();
+    // Counts unfinished and dead jobs in every queue that has any. Done jobs are
+    // counted only among the newest `done_window` jobs of all queues, because
+    // there can be millions and no index covers them.
+    std::vector<QueueStats> queue_stats(int done_window = 0);
 
 private:
     pqxx::transaction_base& tx_;

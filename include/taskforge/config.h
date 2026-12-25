@@ -39,6 +39,7 @@ struct Config {
     int metrics_port{9091};
 
     std::string log_level{"info"};
+    std::string log_format{"auto"};  // see log.h
 
     // Announce new jobs with NOTIFY, and listen for them.
     bool notify{true};

@@ -206,7 +206,7 @@ TEST_F(HttpApiTest, LimitsBodySize) {
 
 TEST_F(HttpApiTest, UnknownJobsAndRoutesAreNotFound) {
     for (const std::string path : {"/v1/jobs/999", "/v1/jobs/0", "/v1/jobs/-1", "/v1/jobs/abc", "/v1/jobs/1x",
-                                   "/v1/jobs/99999999999999999999", "/", "/v2/jobs"}) {
+                                   "/v1/jobs/99999999999999999999", "/index.php", "/v2/jobs"}) {
         const auto reply = get(path);
         EXPECT_EQ(reply.status, 404) << path;
         EXPECT_EQ(reply.code(), "not_found") << path;
@@ -258,6 +258,30 @@ TEST_F(HttpApiTest, RejectsBadListRequests) {
         EXPECT_EQ(reply.status, 400) << query;
         EXPECT_EQ(reply.field(), field) << query;
     }
+}
+
+TEST_F(HttpApiTest, CountsJobsInEachQueue) {
+    EXPECT_EQ(get("/v1/queues").body["queues"], json::array());
+    execute(R"(
+        INSERT INTO jobs (queue, type, run_at) VALUES
+            ('a', 't', now() - interval '1 minute'), ('a', 't', now() + interval '1 hour');
+        INSERT INTO jobs (queue, type, status, completed_at) VALUES
+            ('a', 't', 'dead', now()), ('b', 't', 'done', now()), ('b', 't', 'done', now());
+    )");
+    const auto reply = get("/v1/queues");
+    ASSERT_EQ(reply.status, 200);
+    EXPECT_EQ(reply.body["recent_jobs"], 10'000);
+    const auto& queues = reply.body["queues"];
+    ASSERT_EQ(queues.size(), 2U);
+    EXPECT_EQ(queues[0]["queue"], "a");
+    EXPECT_EQ(queues[0]["pending"], 2);
+    EXPECT_EQ(queues[0]["scheduled"], 1);
+    EXPECT_EQ(queues[0]["dead"], 1);
+    EXPECT_NEAR(queues[0]["oldest_due_seconds"].get<double>(), 60, 5);
+    // A queue whose jobs are all done is still listed.
+    EXPECT_EQ(queues[1]["queue"], "b");
+    EXPECT_EQ(queues[1]["recent_done"], 2);
+    EXPECT_EQ(queues[1]["pending"], 0);
 }
 
 TEST_F(HttpApiTest, RetriesDeadJob) {
@@ -366,6 +390,23 @@ TEST(HttpApiWithoutDatabaseTest, StaysAliveAndReportsOutage) {
     EXPECT_EQ(reply.status, 503);
     EXPECT_EQ(reply.code(), "unavailable");
     EXPECT_EQ(post(server.port, "{}").status, 400) << "validation needs no database";
+}
+
+TEST(HttpApiWithoutDatabaseTest, ServesTheDashboard) {
+    TestApi server({.database_url = ""});
+    httplib::Client client("127.0.0.1", server.port);
+    for (const auto& [path, type] : {std::pair<std::string, std::string>{"/", "text/html; charset=utf-8"},
+                                     {"/style.css", "text/css; charset=utf-8"},
+                                     {"/app.js", "text/javascript; charset=utf-8"}}) {
+        const auto file = client.Get(path);
+        ASSERT_TRUE(file);
+        EXPECT_EQ(file->status, 200) << path;
+        EXPECT_EQ(file->get_header_value("Content-Type"), type);
+        EXPECT_FALSE(file->body.empty());
+        const auto policy = file->get_header_value("Content-Security-Policy");
+        EXPECT_NE(policy.find("frame-ancestors 'none'"), std::string::npos) << path;
+        EXPECT_EQ(policy.find("unsafe"), std::string::npos) << path;
+    }
 }
 
 TEST(HttpApiWithoutDatabaseTest, RefusesPortAlreadyInUse) {

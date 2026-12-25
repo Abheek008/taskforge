@@ -1,0 +1,12 @@
+// Generated from dashboard/ by cmake/EmbedDashboard.cmake. Do not edit.
+#include "dashboard.h"
+
+namespace taskforge {
+
+const std::vector<DashboardFile>& dashboard_files() {
+    static const std::vector<DashboardFile> files{
+@DASHBOARD_ENTRIES@    };
+    return files;
+}
+
+}  // namespace taskforge

@@ -63,10 +63,11 @@ public:
     // the remaining handlers to stop, and the jobs of those that do go back to
     // the queue at once.
     //
-    // Returns false if a handler is still running when the time is up. Its job
-    // is not handed back, because two copies could then run together. Its
-    // lease is no longer renewed, so another worker recovers it. The process
-    // should now exit; destroying the pool would wait for the handler.
+    // Returns false if a handler, or a call to the database, has still not
+    // returned when the time is up. A handler's job is then not handed back,
+    // because two copies could run together. Its lease is no longer renewed, so
+    // another worker recovers it. The process should now exit; destroying the
+    // pool would wait for whatever is stuck.
     //
     // Safe to call again, but only from one thread at a time.
     bool stop(std::chrono::milliseconds grace = std::chrono::seconds{25});

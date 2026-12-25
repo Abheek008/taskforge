@@ -19,7 +19,7 @@ A durable background job queue built with C++20 and PostgreSQL. A job can be add
 | Delayed jobs, priorities with a fairness rule | Done |
 | LISTEN/NOTIFY wake-ups | Done |
 | Prometheus metrics, structured logs, Grafana dashboard | Done |
-| Benchmarks | Planned |
+| Benchmarks and chaos report | Done |
 
 ## Enqueue a job
 
@@ -69,6 +69,11 @@ To build your own worker program, `run_worker_process()` in `taskforge/worker_pr
 - **Failures are kept.** A job that runs out of attempts becomes `dead`, with its last error, and can be retried through the API.
 
 This assumes PostgreSQL keeps what it committed, and that at least one worker is running.
+
+## Running it safely
+
+- **Set `idle_in_transaction_session_timeout` on the database.** One forgotten open transaction, even in an unrelated tool, stops PostgreSQL from cleaning up. In a test, throughput was 13 times lower after 60,000 jobs.
+- **Watch `oldest_due_job_age_seconds`.** If it keeps growing, jobs arrive faster than they are done.
 
 ## Setup
 
@@ -215,7 +220,7 @@ ctest --preset debug
 
 Each database test creates its own database on the server named by `TASKFORGE_TEST_DB` and drops it afterwards. It never touches your development data. Without that setting, database tests are skipped; `TASKFORGE_REQUIRE_DB=1` makes them fail instead. A test that is killed can leave a `taskforge_test_...` database behind, which is safe to drop.
 
-To kill workers and PostgreSQL itself while jobs are being posted (it uses its own container):
+To kill and freeze workers and PostgreSQL while jobs are being posted (it uses its own container):
 
 ```bash
 tests/chaos/run.sh
@@ -246,6 +251,8 @@ cmake --preset debug -DPostgreSQL_ROOT=/path/to/libpq
 - [REST API](docs/API.md)
 - [Testing](docs/TESTING.md)
 - [Decisions](docs/DECISIONS.md)
+- [Benchmarks](docs/BENCHMARKS.md)
+- [Chaos test report](docs/CHAOS.md)
 - [Bugs found](BUGS_FOUND.md)
 - [Learning log](LEARNING_LOG.md)
 

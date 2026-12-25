@@ -159,11 +159,11 @@ The state checks make impossible rows impossible: a running job always has an ow
 
 PostgreSQL never updates in place. Each claim, heartbeat and completion leaves a dead row version for vacuum to remove.
 
-- **Heartbeats avoid index writes.** `lease_until` is deliberately not indexed. An update that touches no indexed column can be a heap-only (HOT) update. In a small scratch test on PostgreSQL 17, 91% of heartbeats were HOT with this design and 0% with an index on `lease_until`. The heap was not smaller in that short run, so total bloat still has to be measured in Phase 5.
+- **Heartbeats avoid index writes.** `lease_until` is deliberately not indexed. An update that touches no indexed column can be a heap-only (HOT) update. In a small scratch test on PostgreSQL 17, 91% of heartbeats were HOT with this design and 0% with an index on `lease_until`. The heap was not smaller in that short run.
 - `fillfactor = 80` leaves room on each page for those new versions.
-- Autovacuum settings for this table are tuned from Phase 5 measurements, not guessed.
-- Finished jobs are never removed yet, so the table grows. A cleanup task would also end idempotency protection for the jobs it deletes. Phase 5 measures the cost.
-- Long transactions elsewhere in the database stop vacuum from cleaning up. This is a known operational risk.
+- PostgreSQL's default autovacuum keeps up: 300,000 jobs at 2,500 a second left claims as fast as before.
+- Finished jobs are never removed yet, so the table grows. A cleanup task would also end idempotency protection for the jobs it deletes. It costs about 160 bytes for each job, and does not slow down claims.
+- **A long transaction anywhere in the database is the main operational danger.** It stops vacuum, finished jobs stay in the claim index, and every claim steps over them. In a test, throughput fell 13 times after 60,000 jobs. Set `idle_in_transaction_session_timeout`.
 
 ## 3. Job lifecycle
 
@@ -334,7 +334,7 @@ RETURNING j.id, j.queue, j.type, j.status, j.attempts;
 
 A worker tracks jobs by claim, meaning job, owner and attempt, because one process can hold an old and a new claim on the same job. Any claim missing from the heartbeat result is lost, and its handler is cancelled. Several reapers can run at once. The reaper never waits for a row lock, so it cannot deadlock with a multi-row heartbeat.
 
-All statements run under READ COMMITTED. Under REPEATABLE READ a claim can fail with a serialization error instead of skipping a changed row; Phase 3 documents this with an experiment.
+All statements run under READ COMMITTED. Under REPEATABLE READ a claim fails with a serialization error when a job it sees as pending has just been taken, instead of moving on to the next. `ClaimTest.IsolationLevelDecidesWhatHappensToATakenJob` shows both.
 
 ## 5. Transactional enqueue
 
@@ -434,13 +434,15 @@ One handler object is called from several threads, so its own state must be thre
 
 ### Loop
 
-1. Claim one job.
+1. Claim one job, with a single statement.
 2. Register it with the heartbeat manager.
 3. Run each handler with no transaction open.
-4. Complete, fail or release, then unregister.
+4. Complete, fail or release, again with a single statement, then unregister.
 5. If nothing was claimed, wait for the poll interval (500 ms, with ±20% jitter), an announced job, or shutdown.
 
-Each thread claims for itself, so a process never holds more than it can run. Claiming several jobs at once would suit very short jobs. It is left until Phase 5 can show whether it helps.
+PostgreSQL runs a single statement as a transaction of its own. Leaving out BEGIN and COMMIT saves four of six network round trips for each job, and made workers about 70% faster ([measured](BENCHMARKS.md)).
+
+Each thread claims for itself, so a process never holds more than it can run. Claiming several jobs at once would suit very short jobs. Measured on empty handlers it doubles the rate; for handlers of 10 ms or more it gains about 5% at most, so it is left out.
 
 ### Wake-ups
 
@@ -452,7 +454,7 @@ Enqueue calls `pg_notify` inside the caller's transaction, so PostgreSQL announc
 - An announcement can arrive after a worker finds nothing but before it waits. Wake-ups are counted, so it is not missed.
 - After reconnecting, the listener wakes a worker, in case something was missed.
 
-Delayed jobs and retries are not announced; polling finds them when they are due. LISTEN needs a session of its own, so it does not work through a pooler in transaction mode; set `TASKFORGE_NOTIFY=0` there. Committing a transaction that notifies takes a database-wide lock for a moment, which Phase 5 measures under load.
+Delayed jobs and retries are not announced; polling finds them when they are due. LISTEN needs a session of its own, so it does not work through a pooler in transaction mode; set `TASKFORGE_NOTIFY=0` there. PostgreSQL lets only one transaction that notifies commit at a time. With 16 clients adding jobs without a pause, that cost 41% of the rate; at moderate rates it is not noticeable. Above a few thousand jobs a second, use `TASKFORGE_NOTIFY=0` and a shorter poll interval.
 
 ### Exceptions
 
@@ -475,6 +477,8 @@ C++ cannot safely kill a thread. A handler that ignores cancellation keeps its s
 2. Let running jobs finish. After 20 seconds, request cancellation.
 3. Release any job whose handler returns `Cancelled`, and any claimed job that had not started.
 4. At 25 seconds, exit. A job whose handler is still running is **not** released, because releasing it could start a second copy while the first is alive. Its lease expires instead.
+
+Calls to the database get the same deadline. If the network has silently stopped, they would wait for ever, so the process exits without them.
 
 A second signal exits at once. Compose needs `stop_grace_period: 30s`, since Docker's default of 10 seconds is shorter than this sequence.
 

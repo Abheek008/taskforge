@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstdint>
+#include <random>
 #include <string>
 
 #include "taskforge/job_json.h"
@@ -98,6 +100,18 @@ TEST(JobJsonTest, ParsesOnlyRealUtcTimes) {
     }
     EXPECT_EQ(rejected_field({{"type", "t"}, {"run_at", "tomorrow"}}), "run_at");
     EXPECT_EQ(rejected_field({{"type", "t"}, {"run_at", 1798279200}}), "run_at");
+}
+
+TEST(JobJsonTest, AnyTimeSurvivesFormattingAndParsing) {
+    const unsigned seed = std::random_device{}();
+    SCOPED_TRACE("seed " + std::to_string(seed));
+    std::mt19937_64 random(seed);
+    // Whole milliseconds, which is what the format keeps, from 1970 to 2100.
+    std::uniform_int_distribution<std::int64_t> milliseconds(0, 4'102'444'800'000);
+    for (int i = 0; i < 5000; ++i) {
+        const Timestamp time{std::chrono::milliseconds{milliseconds(random)}};
+        ASSERT_EQ(taskforge::parse_timestamp(taskforge::format_timestamp(time)), time);
+    }
 }
 
 TEST(JobJsonTest, FormatsTimesAsUtc) {

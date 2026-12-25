@@ -187,7 +187,7 @@ TEST_F(LeasedWorkerTest, ResultIsSavedAfterShortOutage) {
     EXPECT_EQ(runs, 1);
 }
 
-// The commit happens but its answer is lost. The worker must find out that the
+// The result is saved but the answer is lost. The worker must find out that the
 // result was saved, and not report the job as lost.
 TEST_F(LeasedWorkerTest, SavedResultIsRecognisedWhenReplyIsLost) {
     execute("INSERT INTO jobs (type) VALUES ('test')");
@@ -210,7 +210,7 @@ TEST_F(LeasedWorkerTest, SavedResultIsRecognisedWhenReplyIsLost) {
     taskforge::WorkerPool pool(options, handling([&](JobContext& context) -> Result {
         ++runs;
         context.sleep_for(300ms);  // let the reaper's first look finish
-        proxy.arm();
+        proxy.arm("SET status = 'done'");
         return taskforge::Success{};
     }), metrics);
     pool.start();

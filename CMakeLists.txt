@@ -117,6 +117,17 @@ target_link_libraries(taskforge
         taskforge_warnings
 )
 
+# Measurements, run by bench/run_all.sh.
+add_executable(taskforge_bench
+    bench/taskforge_bench.cpp
+)
+
+target_link_libraries(taskforge_bench
+    PRIVATE
+        taskforge_core
+        taskforge_warnings
+)
+
 if(BUILD_TESTING)
     # A worker program that the crash tests start and kill.
     add_executable(taskforge_test_worker
@@ -147,6 +158,8 @@ if(BUILD_TESTING)
         tests/listener_test.cpp
         tests/metrics_test.cpp
         tests/migrate_test.cpp
+        tests/model_test.cpp
+        tests/network_test.cpp
         tests/reaper_test.cpp
         tests/schema_test.cpp
         tests/support/test_database.cpp

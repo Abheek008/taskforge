@@ -5,10 +5,10 @@
 #include <memory>
 #include <mutex>
 #include <string>
-#include <thread>
 
 #include <pqxx/pqxx>
 
+#include "taskforge/background_thread.h"
 #include "taskforge/backoff.h"
 #include "taskforge/metrics.h"
 
@@ -32,7 +32,9 @@ public:
     ~Maintenance();  // calls stop()
 
     void start();
-    void stop();
+    // Returns false if the thread is still busy at the deadline, for example
+    // because the network is stuck. Without a deadline it waits.
+    bool stop(BackgroundThread::Deadline deadline = std::nullopt);
 
 private:
     void run();
@@ -47,7 +49,7 @@ private:
     std::mutex mutex_;
     std::condition_variable stop_requested_;
     bool stopping_{false};  // guarded by mutex_
-    std::thread thread_;
+    BackgroundThread thread_;
 };
 
 }  // namespace taskforge

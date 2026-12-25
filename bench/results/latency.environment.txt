@@ -1,0 +1,11 @@
+date: 2026-12-25T07:37:12Z
+commit: 341c797 plus uncommitted changes
+computer: Mac14,2, Apple M2, 4 fast + 4 efficient cores, 8 GB memory
+system: macOS 14.6
+power: Battery Power
+docker: 29.9.1, 8 CPUs, 4106604544 bytes of memory, kernel 7.0.14-linuxkit
+postgresql: 16.15 (Debian 16.15-1.pgdg13+2), default settings plus pg_stat_statements
+compiler: Apple clang version 15.0.0 (clang-1500.3.9.4)
+build: RelWithDebInfo, -O2 -g -DNDEBUG
+libpqxx: 8.0.2
+repetitions: 5

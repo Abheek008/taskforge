@@ -24,18 +24,16 @@ Maintenance::~Maintenance() {
 }
 
 void Maintenance::start() {
-    thread_ = std::thread(&Maintenance::run, this);
+    thread_.start([this] { run(); });
 }
 
-void Maintenance::stop() {
+bool Maintenance::stop(BackgroundThread::Deadline deadline) {
     {
         const std::lock_guard lock(mutex_);
         stopping_ = true;
     }
     stop_requested_.notify_all();
-    if (thread_.joinable()) {
-        thread_.join();
-    }
+    return thread_.join_by(deadline);
 }
 
 bool Maintenance::stopping() {

@@ -1,0 +1,76 @@
+=== round trip: 5000 empty queries on one connection, from this computer
+round_trip,,p50_ms,0.327666
+round_trip,,p99_ms,0.411625
+=== throughput, 1 worker
+jobs_per_s 461.171
+database_cores 0.241419
+client_cores 0.11431
+--- busy sessions, by what they were waiting for (100 looks)
+  16 running
+  11 IO: WALSync
+--- queries, mean time in milliseconds
+                            query                             | calls | plan  |  run  | percent
+--------------------------------------------------------------+-------+-------+-------+---------
+ WITH RECURSIVE levels (level) AS ( (SELECT priority FROM job |  2087 | 0.085 | 0.059 |    63.0
+ UPDATE jobs SET status = $4, completed_at = now(), updated_a |  2318 | 0.019 | 0.039 |    28.4
+ WITH RECURSIVE levels (level) AS ( (SELECT priority FROM job |   231 | 0.107 | 0.067 |     8.4
+ COMMIT                                                       |  4639 | 0.000 | 0.000 |     0.1
+ BEGIN                                                        |  4639 | 0.000 | 0.000 |     0.1
+(5 rows)
+
+=== throughput, 16 workers
+jobs_per_s 2377.41
+database_cores 2.50915
+client_cores 0.338439
+--- busy sessions, by what they were waiting for (100 looks)
+ 237 LWLock: WALWrite
+ 217 running
+  78 IO: WALSync
+  17 Lock: transactionid
+   1 Timeout: SpinDelay
+   1 LWLock: BufferContent
+   1 IO: WALWrite
+--- queries, mean time in milliseconds
+                            query                             | calls | plan  |  run  | percent
+--------------------------------------------------------------+-------+-------+-------+---------
+ WITH RECURSIVE levels (level) AS ( (SELECT priority FROM job | 12022 | 0.156 | 0.147 |    57.9
+ UPDATE jobs SET status = $4, completed_at = now(), updated_a | 12053 | 0.044 | 0.146 |    36.3
+ WITH RECURSIVE levels (level) AS ( (SELECT priority FROM job |  1205 | 0.191 | 0.099 |     5.6
+ BEGIN                                                        | 24120 | 0.000 | 0.000 |     0.1
+ COMMIT                                                       | 24120 | 0.000 | 0.000 |     0.1
+(5 rows)
+
+=== enqueue, 16 clients, with NOTIFY
+jobs_per_s 3682.57
+database_cores 1.08352
+--- busy sessions, by what they were waiting for (100 looks)
+1080 Lock: object
+  87 IO: WALSync
+  77 running
+   1 Timeout: SpinDelay
+   1 LWLock: LockManager
+   1 IO: DataFileExtend
+--- queries, mean time in milliseconds
+                            query                             | calls | plan  |  run  | percent
+--------------------------------------------------------------+-------+-------+-------+---------
+ WITH inserted AS ( INSERT INTO jobs (queue, type, payload, p | 18272 | 0.018 | 0.056 |    99.5
+ BEGIN                                                        | 18272 | 0.000 | 0.000 |     0.3
+ COMMIT                                                       | 18272 | 0.000 | 0.000 |     0.2
+(3 rows)
+
+=== enqueue, 16 clients, without NOTIFY
+jobs_per_s 5903.29
+database_cores 1.91306
+--- busy sessions, by what they were waiting for (100 looks)
+ 276 LWLock: WALWrite
+ 140 running
+  84 IO: WALSync
+   2 LWLock: BufferContent
+   1 LWLock: WALInsert
+--- queries, mean time in milliseconds
+                            query                             | calls | plan  |  run  | percent
+--------------------------------------------------------------+-------+-------+-------+---------
+ WITH inserted AS ( INSERT INTO jobs (queue, type, payload, p | 29294 | 0.020 | 0.073 |    99.4
+ COMMIT                                                       | 29294 | 0.000 | 0.000 |     0.3
+ BEGIN                                                        | 29294 | 0.000 | 0.000 |     0.2
+(3 rows)

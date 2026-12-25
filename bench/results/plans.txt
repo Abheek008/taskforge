@@ -1,0 +1,242 @@
+
+=== claim by priority
+
+time: 0.288 ms
+	Update on jobs  (cost=53.84..61.89 rows=1 width=138) (actual time=0.284..0.286 rows=1 loops=1)
+	  Buffers: shared hit=47 read=3
+	  I/O Timings: shared read=0.012
+	  CTE levels
+	    ->  Recursive Union  (cost=0.42..51.56 rows=101 width=4) (actual time=0.027..0.027 rows=1 loops=1)
+	          Buffers: shared hit=4
+	          ->  Limit  (cost=0.42..0.48 rows=1 width=4) (actual time=0.026..0.026 rows=1 loops=1)
+	                Buffers: shared hit=4
+	                ->  Index Only Scan using jobs_claim on jobs jobs_1  (cost=0.42..6042.84 rows=99567 width=4) (actual time=0.026..0.026 rows=1 loops=1)
+	                      Index Cond: (queue = 'default'::text)
+	                      Heap Fetches: 0
+	                      Buffers: shared hit=4
+	          ->  WorkTable Scan on levels  (cost=0.00..5.01 rows=10 width=4) (never executed)
+	                Filter: (level IS NOT NULL)
+	  CTE claimed
+	    ->  Limit  (cost=0.42..1.85 rows=1 width=8) (actual time=0.068..0.069 rows=1 loops=1)
+	          Buffers: shared hit=10
+	          ->  Nested Loop  (cost=0.42..143.53 rows=100 width=8) (actual time=0.068..0.068 rows=1 loops=1)
+	                Buffers: shared hit=10
+	                ->  CTE Scan on levels levels_1  (cost=0.00..2.02 rows=100 width=4) (actual time=0.028..0.028 rows=1 loops=1)
+	                      Filter: (level IS NOT NULL)
+	                      Buffers: shared hit=4
+	                ->  Subquery Scan on due  (cost=0.42..1.41 rows=1 width=8) (actual time=0.039..0.039 rows=1 loops=1)
+	                      Buffers: shared hit=6
+	                      ->  Limit  (cost=0.42..1.40 rows=1 width=22) (actual time=0.039..0.039 rows=1 loops=1)
+	                            Buffers: shared hit=6
+	                            ->  LockRows  (cost=0.42..32039.92 rows=32859 width=22) (actual time=0.038..0.038 rows=1 loops=1)
+	                                  Buffers: shared hit=6
+	                                  ->  Index Scan using jobs_claim on jobs jobs_2  (cost=0.42..31711.33 rows=32859 width=22) (actual time=0.021..0.021 rows=1 loops=1)
+	                                        Index Cond: ((queue = 'default'::text) AND (priority = levels_1.level) AND (run_at <= now()))
+	                                        Filter: (status = 'pending'::text)
+	                                        Buffers: shared hit=4
+	  ->  Nested Loop  (cost=0.42..8.48 rows=1 width=138) (actual time=0.096..0.096 rows=1 loops=1)
+	        Buffers: shared hit=14
+	        ->  CTE Scan on claimed  (cost=0.00..0.02 rows=1 width=40) (actual time=0.081..0.081 rows=1 loops=1)
+	              Buffers: shared hit=10
+	        ->  Index Scan using jobs_pkey on jobs  (cost=0.42..8.44 rows=1 width=18) (actual time=0.013..0.013 rows=1 loops=1)
+	              Index Cond: (id = claimed.claimed_id)
+	              Buffers: shared hit=4
+
+=== claim the longest due
+
+time: 0.154 ms
+	Update on jobs  (cost=112.54..120.60 rows=1 width=138) (actual time=0.151..0.153 rows=1 loops=1)
+	  Buffers: shared hit=57
+	  CTE levels
+	    ->  Recursive Union  (cost=0.42..51.56 rows=101 width=4) (actual time=0.010..0.035 rows=4 loops=1)
+	          Buffers: shared hit=18
+	          ->  Limit  (cost=0.42..0.48 rows=1 width=4) (actual time=0.010..0.010 rows=1 loops=1)
+	                Buffers: shared hit=5
+	                ->  Index Only Scan using jobs_claim on jobs jobs_2  (cost=0.42..6042.84 rows=99567 width=4) (actual time=0.010..0.010 rows=1 loops=1)
+	                      Index Cond: (queue = 'default'::text)
+	                      Heap Fetches: 2
+	                      Buffers: shared hit=5
+	          ->  WorkTable Scan on levels  (cost=0.00..5.01 rows=10 width=4) (actual time=0.006..0.006 rows=1 loops=4)
+	                Filter: (level IS NOT NULL)
+	                Rows Removed by Filter: 0
+	                Buffers: shared hit=13
+	                SubPlan 1
+	                  ->  Limit  (cost=0.42..0.48 rows=1 width=4) (actual time=0.007..0.007 rows=1 loops=3)
+	                        Buffers: shared hit=13
+	                        ->  Index Only Scan using jobs_claim on jobs jobs_1  (cost=0.42..2100.20 rows=33189 width=4) (actual time=0.007..0.007 rows=1 loops=3)
+	                              Index Cond: ((queue = 'default'::text) AND (priority < levels.level))
+	                              Heap Fetches: 2
+	                              Buffers: shared hit=13
+	  CTE claimed
+	    ->  LockRows  (cost=52.52..60.55 rows=1 width=14) (actual time=0.076..0.077 rows=1 loops=1)
+	          Buffers: shared hit=42
+	          InitPlan 3 (returns $4)
+	            ->  Limit  (cost=52.09..52.09 rows=1 width=16) (actual time=0.069..0.070 rows=1 loops=1)
+	                  Buffers: shared hit=37
+	                  ->  Sort  (cost=52.09..52.34 rows=100 width=16) (actual time=0.069..0.070 rows=1 loops=1)
+	                        Sort Key: jobs_3.run_at, jobs_3.id
+	                        Sort Method: top-N heapsort  Memory: 25kB
+	                        Buffers: shared hit=37
+	                        ->  Nested Loop  (cost=0.42..51.59 rows=100 width=16) (actual time=0.018..0.061 rows=3 loops=1)
+	                              Buffers: shared hit=31
+	                              ->  CTE Scan on levels levels_1  (cost=0.00..2.02 rows=100 width=4) (actual time=0.011..0.036 rows=3 loops=1)
+	                                    Filter: (level IS NOT NULL)
+	                                    Rows Removed by Filter: 1
+	                                    Buffers: shared hit=18
+	                              ->  Limit  (cost=0.42..0.49 rows=1 width=16) (actual time=0.008..0.008 rows=1 loops=3)
+	                                    Buffers: shared hit=13
+	                                    ->  Index Only Scan using jobs_claim on jobs jobs_3  (cost=0.42..2159.75 rows=32859 width=16) (actual time=0.008..0.008 rows=1 loops=3)
+	                                          Index Cond: ((queue = 'default'::text) AND (priority = levels_1.level) AND (run_at <= now()))
+	                                          Heap Fetches: 4
+	                                          Buffers: shared hit=13
+	          ->  Index Scan using jobs_pkey on jobs jobs_4  (cost=0.42..8.45 rows=1 width=14) (actual time=0.072..0.073 rows=1 loops=1)
+	                Index Cond: (id = $4)
+	                Filter: ((status = 'pending'::text) AND (run_at <= now()))
+	                Buffers: shared hit=41
+	  ->  Nested Loop  (cost=0.42..8.48 rows=1 width=138) (actual time=0.079..0.080 rows=1 loops=1)
+	        Buffers: shared hit=46
+	        ->  CTE Scan on claimed  (cost=0.00..0.02 rows=1 width=40) (actual time=0.077..0.078 rows=1 loops=1)
+	              Buffers: shared hit=42
+	        ->  Index Scan using jobs_pkey on jobs  (cost=0.42..8.44 rows=1 width=18) (actual time=0.001..0.001 rows=1 loops=1)
+	              Index Cond: (id = claimed.claimed_id)
+	              Buffers: shared hit=4
+
+=== renew one lease
+
+time: 0.048 ms
+	Update on jobs  (cost=0.15..8.21 rows=1 width=90) (actual time=0.047..0.048 rows=1 loops=1)
+	  Buffers: shared hit=4
+	  ->  Nested Loop  (cost=0.15..8.21 rows=1 width=90) (actual time=0.008..0.008 rows=1 loops=1)
+	        Buffers: shared hit=2
+	        ->  Function Scan on held  (cost=0.01..0.02 rows=1 width=112) (actual time=0.003..0.004 rows=1 loops=1)
+	        ->  Index Scan using jobs_running on jobs  (cost=0.14..8.18 rows=1 width=20) (actual time=0.004..0.004 rows=1 loops=1)
+	              Index Cond: (id = held.job_id)
+	              Filter: ((status = 'running'::text) AND (held.worker_id = lease_owner) AND (held.attempt = attempts) AND (lease_until > now()))
+	              Buffers: shared hit=2
+
+=== complete
+
+time: 0.058 ms
+	Update on jobs  (cost=0.14..8.18 rows=0 width=0) (actual time=0.057..0.057 rows=0 loops=1)
+	  Buffers: shared hit=14
+	  ->  Index Scan using jobs_running on jobs  (cost=0.14..8.18 rows=1 width=102) (actual time=0.005..0.006 rows=1 loops=1)
+	        Index Cond: (id = '989999'::bigint)
+	        Filter: ((lease_owner = 'w'::text) AND (attempts = 1) AND (status = 'running'::text) AND (lease_until > now()))
+	        Buffers: shared hit=2
+
+=== reap
+
+time: 0.248 ms
+	Update on jobs  (cost=20.10..28.18 rows=1 width=174) (actual time=0.099..0.245 rows=20 loops=1)
+	  Buffers: shared hit=274 dirtied=1 written=1
+	  I/O Timings: shared write=0.008
+	  CTE expired
+	    ->  Limit  (cost=19.66..19.67 rows=1 width=22) (actual time=0.039..0.047 rows=20 loops=1)
+	          Buffers: shared hit=29
+	          ->  LockRows  (cost=19.66..19.67 rows=1 width=22) (actual time=0.039..0.046 rows=20 loops=1)
+	                Buffers: shared hit=29
+	                ->  Sort  (cost=19.66..19.66 rows=1 width=22) (actual time=0.037..0.039 rows=20 loops=1)
+	                      Sort Key: jobs_1.lease_until
+	                      Sort Method: quicksort  Memory: 25kB
+	                      Buffers: shared hit=8
+	                      ->  Index Scan using jobs_running on jobs jobs_1  (cost=0.14..19.64 rows=1 width=22) (actual time=0.005..0.028 rows=20 loops=1)
+	                            Filter: ((status = 'running'::text) AND (lease_until <= now()))
+	                            Rows Removed by Filter: 181
+	                            Buffers: shared hit=8
+	  ->  Nested Loop  (cost=0.42..8.51 rows=1 width=174) (actual time=0.054..0.087 rows=20 loops=1)
+	        Buffers: shared hit=109
+	        ->  CTE Scan on expired  (cost=0.00..0.02 rows=1 width=40) (actual time=0.041..0.052 rows=20 loops=1)
+	              Buffers: shared hit=29
+	        ->  Index Scan using jobs_pkey on jobs  (cost=0.42..8.44 rows=1 width=32) (actual time=0.001..0.001 rows=1 loops=20)
+	              Index Cond: (id = expired.expired_id)
+	              Buffers: shared hit=80
+
+=== find by idempotency key
+
+time: 0.014 ms
+	Index Scan using jobs_idempotency on jobs  (cost=0.42..8.44 rows=1 width=8) (actual time=0.013..0.013 rows=1 loops=1)
+	  Index Cond: ((queue = 'default'::text) AND (idempotency_key = 'key-5'::text))
+	  Buffers: shared hit=4
+
+=== list dead jobs of a queue
+
+time: 0.084 ms
+	Limit  (cost=0.28..90.28 rows=50 width=166) (actual time=0.011..0.052 rows=50 loops=1)
+	  Buffers: shared hit=4
+	  ->  Index Scan Backward using jobs_dead on jobs  (cost=0.28..1859.65 rows=1033 width=166) (actual time=0.011..0.049 rows=50 loops=1)
+	        Index Cond: (queue = 'default'::text)
+	        Buffers: shared hit=4
+
+=== list running jobs
+
+time: 0.091 ms
+	Limit  (cost=0.14..7.27 rows=50 width=166) (actual time=0.004..0.052 rows=50 loops=1)
+	  Buffers: shared hit=3
+	  ->  Index Scan Backward using jobs_running on jobs  (cost=0.14..28.64 rows=200 width=166) (actual time=0.004..0.049 rows=50 loops=1)
+	        Buffers: shared hit=3
+
+=== list done jobs of a queue without any
+
+time: 25.453 ms
+	Limit  (cost=24148.53..24148.54 rows=1 width=166) (actual time=21.691..25.451 rows=0 loops=1)
+	  Buffers: shared hit=12452 read=4446 written=71
+	  I/O Timings: shared read=4.915 write=0.242
+	  ->  Sort  (cost=24148.53..24148.54 rows=1 width=166) (actual time=21.690..25.451 rows=0 loops=1)
+	        Sort Key: id DESC
+	        Sort Method: quicksort  Memory: 25kB
+	        Buffers: shared hit=12452 read=4446 written=71
+	        I/O Timings: shared read=4.915 write=0.242
+	        ->  Gather  (cost=1000.00..24148.52 rows=1 width=166) (actual time=21.688..25.448 rows=0 loops=1)
+	              Workers Planned: 2
+	              Workers Launched: 2
+	              Buffers: shared hit=12452 read=4446 written=71
+	              I/O Timings: shared read=4.915 write=0.242
+	              ->  Parallel Seq Scan on jobs  (cost=0.00..23148.42 rows=1 width=166) (actual time=19.990..19.990 rows=0 loops=3)
+	                    Filter: ((queue = 'empty'::text) AND (status = 'done'::text))
+	                    Rows Removed by Filter: 333333
+	                    Buffers: shared hit=12452 read=4446 written=71
+	                    I/O Timings: shared read=4.915 write=0.242
+
+=== queue statistics for the metrics
+
+time: 13.317 ms
+	GroupAggregate  (cost=1026.53..6810.30 rows=3 width=40) (actual time=9.266..13.313 rows=1 loops=1)
+	  Group Key: "*SELECT* 1".queue
+	  Buffers: shared hit=1101
+	  ->  Merge Append  (cost=1026.53..6810.13 rows=3 width=56) (actual time=9.257..13.305 rows=3 loops=1)
+	        Sort Key: "*SELECT* 1".queue
+	        Buffers: shared hit=1101
+	        ->  Subquery Scan on "*SELECT* 1"  (cost=1000.44..6737.80 rows=1 width=56) (actual time=9.088..13.134 rows=1 loops=1)
+	              Buffers: shared hit=1087
+	              ->  Finalize GroupAggregate  (cost=1000.44..6737.79 rows=1 width=56) (actual time=9.087..13.133 rows=1 loops=1)
+	                    Group Key: jobs.queue
+	                    Buffers: shared hit=1087
+	                    ->  Gather Merge  (cost=1000.44..6737.77 rows=2 width=24) (actual time=9.085..13.131 rows=3 loops=1)
+	                          Workers Planned: 2
+	                          Workers Launched: 2
+	                          Buffers: shared hit=1087
+	                          ->  Partial GroupAggregate  (cost=0.42..5737.51 rows=1 width=24) (actual time=5.338..5.338 rows=1 loops=3)
+	                                Group Key: jobs.queue
+	                                Buffers: shared hit=1087
+	                                ->  Parallel Index Only Scan using jobs_claim on jobs  (cost=0.42..5218.89 rows=41489 width=16) (actual time=0.011..3.190 rows=33006 loops=3)
+	                                      Heap Fetches: 100
+	                                      Buffers: shared hit=1087
+	        ->  Subquery Scan on "*SELECT* 2"  (cost=25.79..27.31 rows=1 width=56) (actual time=0.074..0.075 rows=1 loops=1)
+	              Buffers: shared hit=8
+	              ->  GroupAggregate  (cost=25.79..27.30 rows=1 width=56) (actual time=0.074..0.074 rows=1 loops=1)
+	                    Group Key: jobs_1.queue
+	                    Buffers: shared hit=8
+	                    ->  Sort  (cost=25.79..26.29 rows=200 width=8) (actual time=0.056..0.063 rows=181 loops=1)
+	                          Sort Key: jobs_1.queue
+	                          Sort Method: quicksort  Memory: 27kB
+	                          Buffers: shared hit=8
+	                          ->  Index Scan using jobs_running on jobs jobs_1  (cost=0.14..18.14 rows=200 width=8) (actual time=0.010..0.031 rows=181 loops=1)
+	                                Buffers: shared hit=8
+	        ->  Subquery Scan on "*SELECT* 3"  (cost=0.28..44.96 rows=1 width=56) (actual time=0.093..0.094 rows=1 loops=1)
+	              Buffers: shared hit=6
+	              ->  GroupAggregate  (cost=0.28..44.95 rows=1 width=56) (actual time=0.093..0.093 rows=1 loops=1)
+	                    Group Key: jobs_2.queue
+	                    Buffers: shared hit=6
+	                    ->  Index Only Scan using jobs_dead on jobs jobs_2  (cost=0.28..39.77 rows=1033 width=8) (actual time=0.004..0.050 rows=800 loops=1)
+	                          Heap Fetches: 49
+	                          Buffers: shared hit=6

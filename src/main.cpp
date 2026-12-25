@@ -1,4 +1,6 @@
+#include <cstdlib>
 #include <exception>
+#include <future>
 #include <iostream>
 #include <string_view>
 #include <utility>
@@ -53,7 +55,12 @@ int run_api() {
     taskforge::HttpApi api(service, config.api_pool_size + 4);
     api.start(config.http_host, config.http_port);
     stop_signals.wait();
-    api.stop();
+    auto stopped = std::async(std::launch::async, [&api] { api.stop(); });
+    if (stopped.wait_for(config.shutdown_grace) != std::future_status::ready) {
+        // A request is stuck, probably on the network. Leave without it.
+        std::cerr << "taskforge: requests did not finish in time\n";
+        std::_Exit(1);
+    }
     return 0;
 }
 

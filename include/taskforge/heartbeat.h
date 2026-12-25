@@ -6,10 +6,10 @@
 #include <memory>
 #include <mutex>
 #include <string>
-#include <thread>
 
 #include <pqxx/pqxx>
 
+#include "taskforge/background_thread.h"
 #include "taskforge/cancellation.h"
 #include "taskforge/job.h"
 #include "taskforge/metrics.h"
@@ -53,7 +53,9 @@ public:
 
     void start();
     // Stops renewing. Jobs still held then lose their leases in time.
-    void stop();
+    // Returns false if the thread is still busy at the deadline, for example
+    // because the network is stuck. Without a deadline it waits.
+    bool stop(BackgroundThread::Deadline deadline = std::nullopt);
 
     // `claimed_at` must be read before the claim was sent, so that this
     // worker's idea of when the lease ends is never later than the database's.
@@ -78,7 +80,7 @@ private:
     HeldClaims held_;  // guarded by mutex_
     CancelReason cancel_new_{CancelReason::None};  // guarded by mutex_
     bool stopping_{false};                // guarded by mutex_
-    std::thread thread_;
+    BackgroundThread thread_;
 };
 
 }  // namespace taskforge

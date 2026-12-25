@@ -2,6 +2,26 @@
 
 Real defects found while building TaskForge, newest first. "Actual" is what was observed, not a guess. Each has a test that fails without its fix, unless noted.
 
+## 13. The load generator measured itself
+
+- **Failure scenario:** Measuring how long a job waits before it starts, at a steady 50 jobs a second.
+- **Expected:** About as long as adding and claiming a job take, 1 to 2 ms.
+- **Actual:** 10 ms.
+- **Root cause:** The generator slept until each job was due, and macOS woke it 5 to 8 ms late. That was counted as TaskForge's delay. A first fix with a semaphore was worse, because its wake-ups were later still.
+- **Fix:** One thread watches the clock without sleeping at the end, and the generator reports its own lateness, now 0.01 ms.
+- **Regression test:** None. `generator_late_p50_ms` is saved with every run, so it cannot happen unnoticed.
+- **How it was found:** The result did not fit the HTTP measurements.
+
+## 12. Shutdown hung when the network silently stopped
+
+- **Failure scenario:** The network stops passing data without closing anything, and the worker is told to stop with a limit of 1 second.
+- **Expected:** It gives up after the limit.
+- **Actual:** It was still waiting after 10 seconds, and would have waited until the network came back.
+- **Root cause:** Handlers had a deadline, but the reaper and heartbeat threads were waited for without one, and they were stuck in a network call.
+- **Fix:** Background threads and the API have the same deadline. When it passes, the process exits without them.
+- **Regression test:** `NetworkTest.ShutdownKeepsItsDeadlineWhenTheNetworkIsStuck`
+- **How it was found:** Writing the network interruption test.
+
 ## 11. The dashboard did not show expired leases
 
 - **Failure scenario:** A worker is killed, and its leases expire for the first time since the reaper's process started.

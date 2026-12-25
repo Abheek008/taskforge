@@ -270,6 +270,26 @@ TEST_F(ClaimTest, LostConnectionBeforeCommitReturnsJob) {
     EXPECT_EQ(ids(claim_and_commit({.worker_id = "b"})), std::vector{id});
 }
 
+// Why TaskForge claims under READ COMMITTED. There, each statement sees the
+// latest committed rows, so a job that was just taken is passed over. Under
+// REPEATABLE READ the transaction keeps its old snapshot, and PostgreSQL stops
+// it with an error that the caller must handle by starting again.
+TEST_F(ClaimTest, IsolationLevelDecidesWhatHappensToATakenJob) {
+    const auto first = add_job();
+    const auto second = add_job();
+    auto connection_a = connect();
+    auto connection_b = connect();
+    pqxx::transaction<pqxx::isolation_level::read_committed> committed(connection_a);
+    pqxx::transaction<pqxx::isolation_level::repeatable_read> repeatable(connection_b);
+    committed.exec("SELECT count(*) FROM jobs");
+    repeatable.exec("SELECT count(*) FROM jobs");  // fixes its snapshot
+
+    ASSERT_EQ(ids(claim_and_commit({.worker_id = "other"})), std::vector{first});
+
+    EXPECT_EQ(ids(JobRepository(committed).claim({.worker_id = "a"})), std::vector{second});
+    EXPECT_THROW(JobRepository(repeatable).claim({.worker_id = "b"}), pqxx::serialization_failure);
+}
+
 TEST_F(ClaimTest, RejectsInvalidRequests) {
     auto connection = connect();
     pqxx::work tx(connection);

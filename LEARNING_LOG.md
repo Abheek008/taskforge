@@ -297,3 +297,48 @@ Evaluated and left out: per-queue limits and an admin page. See decision 19.
 ### My notes
 
 _Write the answers, and anything that surprised you, in your own words._
+
+## Phase 5: chaos, benchmarks and performance
+
+### What changed
+
+- A model-based test, network-stall tests and random chaos runs.
+- Benchmarks with raw results, and one optimisation that they justified.
+
+### Concepts
+
+- **Find the bottleneck before fixing anything.** The queries looked like the obvious suspect. They were 10% of the time; 90% was network round trips.
+- **Round trips.** Six messages at 0.33 ms each cost more than all the SQL. A single statement is already a transaction, so BEGIN and COMMIT around it only add travel.
+- **Compare side by side.** Two builds measured an hour apart differed partly because macOS was analysing photos. Taking turns in one session makes such noise hit both.
+- **Coordinated omission.** A client that waits for each answer sends less when the server is slow, and so hides the slowness. Measure from when a request *should* have been sent.
+- **Question a surprising number.** 10 ms to start a job did not fit 1 ms to add one. The load generator was waking up late and blaming TaskForge.
+- **MVCC and vacuum.** An update leaves the old row version behind. Vacuum removes it once no transaction can still see it, so one open transaction blocks cleaning everywhere.
+- **Percentiles.** Half of all jobs can be fast while one in a hundred is very slow. An average hides both facts.
+- **Model-based testing.** Write the rules as a tiny program, then let random operations look for a difference.
+- **Evidence, not proof.** 60 runs without a loss show that these faults, at these timings, are handled. They do not show that a loss is impossible.
+
+### Numbers to know by heart
+
+| | |
+|---|---|
+| 16 threads, empty handlers | 4,442 jobs/s |
+| Start delay at 500 jobs/s | 1.5 ms typical, 3.2 ms at the 99th percentile |
+| Gain from single statements | 69 to 76% |
+| Chaos | 60 runs, 480 faults, 97,672 jobs, 0 lost |
+| Where | Apple M2 laptop, PostgreSQL 16 in Docker |
+
+Always say where they were measured, and that everything shared one laptop.
+
+### Questions
+
+1. Why did removing BEGIN and COMMIT not weaken any guarantee?
+2. Why does one open transaction, in a table TaskForge does not use, slow down claiming?
+3. Throughput with 16 threads is 5 times that of one, not 16. What limits it?
+4. When would you turn NOTIFY off, and what would you lose?
+5. Prepared statements were 9 to 12% faster. Why are they not used?
+6. How would you find out what limits this system on a real server?
+7. "Zero jobs lost": what exactly was tested, and what was not?
+
+### My notes
+
+_Write the answers, and anything that surprised you, in your own words._

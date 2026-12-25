@@ -3,7 +3,8 @@
 #include <atomic>
 #include <functional>
 #include <string>
-#include <thread>
+
+#include "taskforge/background_thread.h"
 
 namespace taskforge {
 
@@ -22,7 +23,9 @@ public:
     ~Listener();  // calls stop()
 
     void start();
-    void stop();
+    // Returns false if the thread is still busy at the deadline, for example
+    // because the network is stuck. Without a deadline it waits.
+    bool stop(BackgroundThread::Deadline deadline = std::nullopt);
 
 private:
     void run();
@@ -31,7 +34,7 @@ private:
     const std::string queue_;
     const std::function<void()> on_jobs_;
     std::atomic<bool> stopping_{false};
-    std::thread thread_;
+    BackgroundThread thread_;
 };
 
 }  // namespace taskforge

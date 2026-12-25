@@ -3,6 +3,7 @@
 #include <array>
 #include <atomic>
 #include <cerrno>
+#include <chrono>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -19,9 +20,9 @@
 namespace taskforge::testing {
 
 // Passes connections through to PostgreSQL. Once armed, it lets the next
-// COMMIT reach the server, waits for the answer, and then drops the connection
-// without passing the answer on. The commit happened, but the client cannot
-// know.
+// statement containing some text reach the server, waits for the answer, and
+// then drops the connection without passing the answer on. The statement was
+// carried out, but the client cannot know. It can also freeze all traffic for a while.
 class CuttingProxy {
 public:
     CuttingProxy(std::string host, std::string port) : host_(std::move(host)), port_(std::move(port)) {
@@ -49,8 +50,15 @@ public:
     }
 
     int port() const { return listening_port_; }
-    void arm() { armed_ = true; }
+    void arm(std::string text) {
+        cut_after_ = std::move(text);
+        armed_ = true;  // publishes cut_after_ to the forwarding threads
+    }
     bool has_cut() const { return cut_; }
+
+    // While frozen, connections stay open but nothing passes, like a network
+    // that silently drops every packet.
+    void freeze(bool frozen) { frozen_ = frozen; }
 
 private:
     void accept_connections() {
@@ -92,6 +100,10 @@ private:
         std::array<char, 65536> buffer{};
         bool cutting = false;
         while (!stopping_ && server >= 0) {
+            if (frozen_) {
+                std::this_thread::sleep_for(std::chrono::milliseconds{5});
+                continue;
+            }
             std::array<pollfd, 2> sockets{{{client, POLLIN, 0}, {server, POLLIN, 0}}};
             if (::poll(sockets.data(), sockets.size(), 20) <= 0) {
                 continue;
@@ -102,11 +114,12 @@ private:
                 break;
             }
             const std::string_view data(buffer.data(), static_cast<std::size_t>(size));
-            if (from_client && data.find("COMMIT") != std::string_view::npos && armed_.exchange(false)) {
+            if (from_client && armed_ && data.find(cut_after_) != std::string_view::npos &&
+                armed_.exchange(false)) {
                 cutting = true;
             }
             if (cutting && !from_client) {
-                cut_ = true;  // the server has answered, so the commit is done
+                cut_ = true;  // the server has answered, so the statement is done
                 break;
             }
             if (!send_all(from_client ? server : client, data)) {
@@ -124,8 +137,10 @@ private:
     int listener_{-1};
     int listening_port_{};
     std::atomic<bool> stopping_{false};
+    std::string cut_after_;  // set before armed_, and not changed after
     std::atomic<bool> armed_{false};
     std::atomic<bool> cut_{false};
+    std::atomic<bool> frozen_{false};
     std::thread acceptor_;
     std::vector<std::thread> connections_;  // used by the acceptor, then by the destructor
 };

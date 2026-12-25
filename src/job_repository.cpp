@@ -154,8 +154,8 @@ std::vector<Job> read_jobs(const pqxx::result& rows) {
 // Rejecting it would leave the job stuck in running, so replace them instead.
 std::string storable_text(const std::string& text) {
     using nlohmann::json;
-    auto clean = json::parse(json(text).dump(-1, ' ', false, json::error_handler_t::replace))
-                     .get<std::string>();
+    auto clean =
+        json::parse(json(text).dump(-1, ' ', false, json::error_handler_t::replace)).get<std::string>();
     std::replace(clean.begin(), clean.end(), '\0', '?');
     return clean;
 }
@@ -190,11 +190,11 @@ std::optional<std::int64_t> JobRepository::insert(const NewJob& job) {
             SELECT id, CASE WHEN $9 AND run_at <= now() THEN pg_notify($10, queue) END
             FROM inserted
         )",
-        pqxx::params{job.queue, job.type, job.payload.dump(), job.priority, job.max_attempts,
-                     static_cast<std::int64_t>(job.delay.count()), job.idempotency_key,
-                     job.run_at ? std::optional<std::int64_t>{job.run_at->time_since_epoch().count()}
-                                : std::nullopt,
-                     job.notify, notify_channel});
+        pqxx::params{
+            job.queue, job.type, job.payload.dump(), job.priority, job.max_attempts,
+            static_cast<std::int64_t>(job.delay.count()), job.idempotency_key,
+            job.run_at ? std::optional<std::int64_t>{job.run_at->time_since_epoch().count()} : std::nullopt,
+            job.notify, notify_channel});
     // PostgreSQL delivers the notification only if this transaction commits.
     return rows.empty() ? std::nullopt : std::optional{rows.one_row()[0].as<std::int64_t>()};
 }
@@ -212,8 +212,7 @@ std::vector<Job> JobRepository::list(const JobFilter& filter) {
     if (filter.status) {
         status = to_string(*filter.status);
     }
-    const auto rows = tx_.exec(
-        "SELECT " + columns_with_payload("'{}'") + R"(
+    const auto rows = tx_.exec("SELECT " + columns_with_payload("'{}'") + R"(
             FROM jobs
             WHERE ($1::text IS NULL OR queue = $1)
               AND ($2::text IS NULL OR status = $2)
@@ -221,15 +220,14 @@ std::vector<Job> JobRepository::list(const JobFilter& filter) {
             ORDER BY id DESC
             LIMIT $4
         )",
-        pqxx::params{filter.queue, status, filter.before_id, filter.limit});
+                               pqxx::params{filter.queue, status, filter.before_id, filter.limit});
     return read_jobs(rows);
 }
 
 std::optional<std::int64_t> JobRepository::find_id_by_key(const std::string& queue,
                                                           const std::string& idempotency_key) {
-    return optional_id(tx_.exec(
-        "SELECT id FROM jobs WHERE queue = $1 AND idempotency_key = $2",
-        pqxx::params{queue, idempotency_key}));
+    return optional_id(tx_.exec("SELECT id FROM jobs WHERE queue = $1 AND idempotency_key = $2",
+                                pqxx::params{queue, idempotency_key}));
 }
 
 std::vector<Job> JobRepository::claim(const ClaimRequest& request) {
@@ -243,10 +241,9 @@ std::vector<Job> JobRepository::claim(const ClaimRequest& request) {
         throw std::invalid_argument("lease must be positive");
     }
 
-    const auto rows = tx_.exec(
-        request.order == ClaimOrder::Priority ? claim_sql : claim_longest_due_sql,
-        pqxx::params{request.queue, request.limit, request.worker_id,
-                     static_cast<std::int64_t>(request.lease.count())});
+    const auto rows = tx_.exec(request.order == ClaimOrder::Priority ? claim_sql : claim_longest_due_sql,
+                               pqxx::params{request.queue, request.limit, request.worker_id,
+                                            static_cast<std::int64_t>(request.lease.count())});
 
     std::vector<Job> jobs = read_jobs(rows);
     // PostgreSQL does not promise that RETURNING keeps the CTE's order.
@@ -263,8 +260,7 @@ Claim claim_of(const Job& claimed) {
     return {.job_id = claimed.id, .worker_id = *claimed.lease_owner, .attempt = claimed.attempts};
 }
 
-std::vector<Claim> JobRepository::renew(const std::vector<Claim>& claims,
-                                        std::chrono::milliseconds lease) {
+std::vector<Claim> JobRepository::renew(const std::vector<Claim>& claims, std::chrono::milliseconds lease) {
     std::vector<std::int64_t> ids;
     std::vector<std::string> workers;
     std::vector<int> attempts;
@@ -315,10 +311,10 @@ std::optional<JobStatus> JobRepository::fail(const Claim& claim, const Failure& 
                 last_error   = left($6, 4096),
                 updated_at   = now(),
                 lease_owner = NULL, lease_until = NULL, heartbeat_at = NULL
-        )" + claim_is_current + "RETURNING status",
+        )" + claim_is_current +
+            "RETURNING status",
         pqxx::params{claim.job_id, claim.worker_id, claim.attempt, failure.permanent,
-                     static_cast<std::int64_t>(failure.retry_delay.count()),
-                     storable_text(failure.error)});
+                     static_cast<std::int64_t>(failure.retry_delay.count()), storable_text(failure.error)});
     if (rows.empty()) {
         return std::nullopt;
     }

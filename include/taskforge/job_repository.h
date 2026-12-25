@@ -18,8 +18,8 @@ namespace taskforge {
 inline constexpr const char* notify_channel = "taskforge_jobs";
 
 enum class ClaimOrder {
-    Priority,     // highest priority first, then earliest run_at
-    LongestDue    // the one job that has been due longest, whatever its priority
+    Priority,   // highest priority first, then earliest run_at
+    LongestDue  // the one job that has been due longest, whatever its priority
 };
 
 struct ClaimRequest {
@@ -87,8 +87,7 @@ public:
     // Newest first. Payloads can be large, so they are left empty.
     std::vector<Job> list(const JobFilter& filter);
 
-    std::optional<std::int64_t> find_id_by_key(const std::string& queue,
-                                               const std::string& idempotency_key);
+    std::optional<std::int64_t> find_id_by_key(const std::string& queue, const std::string& idempotency_key);
 
     // Marks up to `limit` due jobs as running under this worker's lease and
     // returns them, highest priority first, then earliest run_at. Jobs that

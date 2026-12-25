@@ -10,9 +10,8 @@
 namespace {
 
 taskforge::SettingLookup database_url(std::optional<std::string> value) {
-    return [value](const std::string& name) {
-        return name == "TASKFORGE_DATABASE_URL" ? value : std::nullopt;
-    };
+    return
+        [value](const std::string& name) { return name == "TASKFORGE_DATABASE_URL" ? value : std::nullopt; };
 }
 
 TEST(ConfigTest, ReadsDatabaseUrl) {
@@ -48,8 +47,10 @@ TEST(ConfigTest, HasWorkerDefaults) {
 }
 
 TEST(ConfigTest, ReadsWorkerSettings) {
-    const auto config = load_with({{"TASKFORGE_QUEUE", "email"}, {"TASKFORGE_WORKERS", "8"},
-                                   {"TASKFORGE_POLL_MS", "50"}, {"TASKFORGE_LEASE_MS", "5000"},
+    const auto config = load_with({{"TASKFORGE_QUEUE", "email"},
+                                   {"TASKFORGE_WORKERS", "8"},
+                                   {"TASKFORGE_POLL_MS", "50"},
+                                   {"TASKFORGE_LEASE_MS", "5000"},
                                    {"TASKFORGE_HEARTBEAT_MS", "1000"}});
     EXPECT_EQ(config.queue, "email");
     EXPECT_EQ(config.workers, 8);

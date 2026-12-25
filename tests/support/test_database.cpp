@@ -36,8 +36,7 @@ TestDatabase::TestDatabase(const std::string& admin_connection_string)
 TestDatabase::~TestDatabase() {
     try {
         // FORCE closes connections that a failed test left open.
-        pqxx::nontransaction(admin_).exec(
-            "DROP DATABASE " + admin_.quote_name(name_) + " WITH (FORCE)");
+        pqxx::nontransaction(admin_).exec("DROP DATABASE " + admin_.quote_name(name_) + " WITH (FORCE)");
     } catch (const std::exception& error) {
         std::cerr << "Could not drop " << name_ << ": " << error.what() << "\n";
     }

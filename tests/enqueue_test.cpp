@@ -65,8 +65,7 @@ protected:
         const auto deadline = std::chrono::steady_clock::now() + 10s;
         while (std::chrono::steady_clock::now() < deadline) {
             pqxx::nontransaction tx(connection);
-            if (tx.exec("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted)")
-                    .one_field().as<bool>()) {
+            if (tx.exec("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted)").one_field().as<bool>()) {
                 return true;
             }
             std::this_thread::sleep_for(5ms);
@@ -102,13 +101,15 @@ TEST_F(EnqueueTest, RollbackRemovesOrderAndJobTogether) {
 
 TEST_F(EnqueueTest, FailureAfterEnqueueRemovesJob) {
     auto connection = connect();
-    EXPECT_THROW({
-        pqxx::work tx(connection);
-        tx.exec("INSERT INTO orders VALUES (1)");
-        taskforge::enqueue(tx, email_job());
-        tx.exec("INSERT INTO orders VALUES (1)");  // duplicate key
-        tx.commit();
-    }, pqxx::unique_violation);
+    EXPECT_THROW(
+        {
+            pqxx::work tx(connection);
+            tx.exec("INSERT INTO orders VALUES (1)");
+            taskforge::enqueue(tx, email_job());
+            tx.exec("INSERT INTO orders VALUES (1)");  // duplicate key
+            tx.commit();
+        },
+        pqxx::unique_violation);
 
     EXPECT_EQ(count("jobs"), 0);
 }

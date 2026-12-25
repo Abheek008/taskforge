@@ -8,8 +8,7 @@ namespace taskforge {
 
 namespace {
 
-int read_integer(const SettingLookup& lookup, const std::string& name, int fallback, int min,
-                 int max) {
+int read_integer(const SettingLookup& lookup, const std::string& name, int fallback, int min, int max) {
     const auto text = lookup(name);
     if (!text) {
         return fallback;
@@ -25,10 +24,9 @@ int read_integer(const SettingLookup& lookup, const std::string& name, int fallb
 }
 
 // Replaces `value` if the setting is present.
-void read_milliseconds(const SettingLookup& lookup, const std::string& name,
-                       std::chrono::milliseconds& value, int min, int max) {
-    value = std::chrono::milliseconds{
-        read_integer(lookup, name, static_cast<int>(value.count()), min, max)};
+void read_milliseconds(const SettingLookup& lookup, const std::string& name, std::chrono::milliseconds& value,
+                       int min, int max) {
+    value = std::chrono::milliseconds{read_integer(lookup, name, static_cast<int>(value.count()), min, max)};
 }
 
 }  // namespace
@@ -66,8 +64,9 @@ Config load_config(const SettingLookup& lookup) {
     read_milliseconds(lookup, "TASKFORGE_BACKOFF_CAP_MS", config.backoff_cap, 1, 24 * hour);
     read_milliseconds(lookup, "TASKFORGE_SHUTDOWN_MS", config.shutdown_grace, 0, hour);
     if (config.heartbeat * 3 > config.lease) {
-        throw ConfigError("TASKFORGE_HEARTBEAT_MS must be at most a third of TASKFORGE_LEASE_MS, "
-                          "so that a missed heartbeat does not lose the job");
+        throw ConfigError(
+            "TASKFORGE_HEARTBEAT_MS must be at most a third of TASKFORGE_LEASE_MS, "
+            "so that a missed heartbeat does not lose the job");
     }
     if (config.backoff_cap < config.backoff_base) {
         throw ConfigError("TASKFORGE_BACKOFF_CAP_MS must not be less than TASKFORGE_BACKOFF_BASE_MS");

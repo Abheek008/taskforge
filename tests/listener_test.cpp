@@ -45,8 +45,9 @@ protected:
 
     bool someone_listens() const {
         return eventually([&] {
-            return number("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                          "AND query ILIKE 'LISTEN%'") == 1;
+            return number(
+                       "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                       "AND query ILIKE 'LISTEN%'") == 1;
         });
     }
 
@@ -138,8 +139,9 @@ TEST_F(ListenerTest, ReconnectingWakesWorkersForMissedJobs) {
     ASSERT_TRUE(someone_listens());
     std::this_thread::sleep_for(100ms);
 
-    execute("SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
-            "WHERE datname = current_database() AND query ILIKE 'LISTEN%'");
+    execute(
+        "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
+        "WHERE datname = current_database() AND query ILIKE 'LISTEN%'");
     enqueue({.type = "test"});  // nobody is listening now
     EXPECT_TRUE(eventually([&] { return runs_ == 1; }));
 }
@@ -163,7 +165,8 @@ TEST_F(ListenerTest, PoolCanRunWithoutListening) {
     enqueue({.type = "test"});
     EXPECT_TRUE(eventually([&] { return runs_ == 1; }));
     EXPECT_EQ(number("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                     "AND query ILIKE 'LISTEN%'"), 0);
+                     "AND query ILIKE 'LISTEN%'"),
+              0);
 }
 
 }  // namespace

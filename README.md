@@ -2,82 +2,162 @@
 
 [![CI](https://github.com/Abheek008/taskforge/actions/workflows/ci.yml/badge.svg)](https://github.com/Abheek008/taskforge/actions/workflows/ci.yml)
 
-A durable background job queue built with C++20 and PostgreSQL. A job can be added in the same database transaction as the business change that needs it, so both are saved or neither is.
+A durable background job queue in C++20 that lives inside PostgreSQL. A job is saved in the same transaction as the business change that needs it, so there is never one without the other.
 
-**Status: early development.** This is not ready to use.
+**Status:** version 0.1, a learning project. It is tested hard, but nobody has run it in production. Please read the [limitations](docs/LIMITATIONS.md) first.
 
-| Feature | Status |
-|---|---|
-| Build, pinned dependencies, local PostgreSQL | Done |
-| Schema, migrations, test databases | Done |
-| Job model and transactional enqueue | Done |
-| Concurrent job claiming | Done |
-| Worker pool and handlers | Done |
-| REST API: enqueue, status, list, health | Done |
-| Leases, heartbeats, fencing, crash recovery | Done |
-| Retries with backoff and jitter, dead jobs, graceful shutdown | Done |
-| Delayed jobs, priorities with a fairness rule | Done |
-| LISTEN/NOTIFY wake-ups | Done |
-| Prometheus metrics, structured logs, Grafana dashboard | Done |
-| Benchmarks and chaos report | Done |
+![TaskForge's dashboard while one queue's worker is killed and later replaced](docs/images/dashboard.jpg)
 
-## Enqueue a job
+*Real traffic on two queues for five minutes. The worker for `reports` was killed, 559 jobs piled up, and a new worker cleared them in half a minute. The dead jobs are of an unknown type, sent on purpose.*
+
+## The problem
+
+A shop saves an order and then has to send an email. Sending it inside the request is slow, and handing it to a separate queue leaves a gap: if the program crashes between the two, there is an order without an email, or an email for an order that was never saved.
+
+If the team already runs PostgreSQL, the queue can live there too, and one transaction covers both:
 
 ```cpp
-#include "taskforge/client.h"
-
 pqxx::work tx{connection};
 tx.exec("INSERT INTO orders (id) VALUES ($1)", pqxx::params{order_id});
 taskforge::enqueue(tx, {.type = "order_confirmation",
                         .payload = {{"order_id", order_id}},
-                        .idempotency_key = "order-confirm-" + std::to_string(order_id)});
-tx.commit();  // the order and the job are saved together
+                        .idempotency_key = "order-confirmation-" + std::to_string(order_id)});
+tx.commit();  // both are saved, or neither is
 ```
 
-Other options: `priority` (higher first), `delay` or `run_at` (start later), `queue` and `max_attempts`.
+There is no other server to run, back up or watch. In exchange, throughput is limited to what one database can do. That is thousands of jobs a second, not millions.
 
-If the transaction rolls back, neither exists. This works only when the `jobs` table is in the same database as your own tables.
+## Quickstart
 
-## Run jobs
+You need Docker, CMake 3.25+, Ninja, a C++20 compiler and libpq ([how to install them](#install)).
 
-```cpp
-#include "taskforge/worker.h"
-
-taskforge::HandlerRegistry handlers;
-handlers.add("order_confirmation", [](taskforge::JobContext& context) -> taskforge::Result {
-    send_email(context.job().payload.at("order_id"));
-    return taskforge::Success{};
-});
-
-taskforge::WorkerPool pool({.database_url = database_url, .workers = 4}, std::move(handlers));
-pool.start();
-// ...
-pool.stop();  // finishes running jobs first
+```bash
+git clone https://github.com/Abheek008/taskforge.git
+cd taskforge
+scripts/demo.sh
 ```
 
-A handler returns `Success`, `Retry`, `Permanent` or `Cancelled`; an exception counts as `Retry`. One that takes more than a few seconds should check `context.cancelled()` and return `Cancelled` when it is true.
+The script starts PostgreSQL, builds TaskForge and runs a small shop. The first build takes a few minutes.
 
-To build your own worker program, `run_worker_process()` in `taskforge/worker_process.h` also handles signals, logging and metrics.
+```text
+Placing three orders:
+  Asha's keyboard: order and job saved together
+  Ben's monitor: sold out, so neither order nor job exists
+  Chen's mouse: order and job saved together
+Starting two workers:
+  worker: mail server is down, so Chen's email will be retried
+  worker: emailed Asha (attempt 1)
+  worker: emailed Chen (attempt 2)
+Result: 2 orders, 2 finished jobs, 2 emails
+```
 
-## What TaskForge guarantees
+## Features
+
+- **Transactional enqueue** in your own database transaction, with idempotency keys against duplicates
+- **Many workers at once** without two of them taking the same job (`FOR UPDATE SKIP LOCKED`)
+- **Crash recovery** with leases, heartbeats and a reaper
+- **Fencing,** so a worker that stalled cannot overwrite the result of the one that replaced it
+- **Retries** with exponential backoff and full jitter, then a dead state that keeps the error
+- **Delays and priorities,** with a rule that keeps low priorities from waiting for ever
+- **Fast starts** with `LISTEN/NOTIFY`, and polling as the safety net
+- **Graceful shutdown** that finishes or hands back running jobs before a deadline
+- **REST API,** Prometheus metrics, a Grafana dashboard and structured logs
+
+## How it works
+
+```mermaid
+flowchart LR
+    APP["Your application<br/>its own transaction"] -->|"enqueue(tx, job)"| DB
+    HTTP["HTTP clients"] --> API["REST API"] --> DB
+    DB[("PostgreSQL<br/>jobs table")]
+    subgraph W["Worker process, one or more"]
+        T["Worker threads<br/>claim, run, save"]
+        H["Heartbeat<br/>renews leases"]
+        R["Reaper<br/>recovers lost jobs"]
+    end
+    T <--> DB
+    H --> DB
+    R --> DB
+```
+
+Processes never talk to each other, only to PostgreSQL. Any of them can die without a handover.
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: enqueue
+    pending --> running: claim
+    running --> done: success
+    running --> pending: failure, expired lease or shutdown
+    running --> dead: no attempts left, or a permanent failure
+    dead --> pending: manual retry
+```
+
+A worker claims a job for 30 seconds and renews that lease every 10. If it dies, the lease runs out and another worker takes the job. Every change needs the current owner, attempt number and an unexpired lease. [DESIGN.md](docs/DESIGN.md) explains it all, and [DECISIONS.md](docs/DECISIONS.md) lists what was considered and rejected.
+
+## What it guarantees
 
 - **At-least-once.** Once an enqueue commits, the job is kept until it is done or dead, and it may run more than once.
-- **Not exactly-once.** If a worker sends an email and dies before saving the result, the job runs again and sends it again. No queue can prevent that for an outside system.
-- **So handlers must be idempotent.** Give the outside service a stable key such as `job-<id>`, or record the effect in a table keyed by job ID, in the same transaction as the effect.
-- **An idempotency key stops duplicate *jobs*,** not repeated runs of one job.
-- **Fencing protects the job's row.** A worker that lost its lease cannot change the job, but nothing can undo an email it already sent.
-- **Failures are kept.** A job that runs out of attempts becomes `dead`, with its last error, and can be retried through the API.
+- **Not exactly-once.** If a worker sends an email and dies before saving the result, the email is sent again. No queue can prevent that for an outside system.
+- **So handlers must be idempotent.** Give the outside service a stable key such as `job-<id>`, or record the effect in a table keyed by job ID, in the same transaction.
+- **Fencing protects the job's row,** not the outside world. It cannot take back an email.
 
-This assumes PostgreSQL keeps what it committed, and that at least one worker is running.
+This assumes that PostgreSQL keeps what it committed and that at least one worker is running.
 
-## Running it safely
+## Results
 
-- **Set `idle_in_transaction_session_timeout` on the database.** One forgotten open transaction, even in an unrelated tool, stops PostgreSQL from cleaning up. In a test, throughput was 13 times lower after 60,000 jobs.
-- **Watch `oldest_due_job_age_seconds`.** If it keeps growing, jobs arrive faster than they are done.
+Measured on one Apple M2 laptop (8 cores, 8 GB) running everything, with PostgreSQL 16 in Docker: medians of 5 runs, on a `-O2` build. [BENCHMARKS.md](docs/BENCHMARKS.md) has the method, the raw data and the caveats.
 
-## Setup
+| Measurement | Result |
+|---|---|
+| Jobs per second, 16 threads, empty handlers | 4,442 |
+| Wait before a job starts, at 500 jobs/s | 1.5 ms typical, 3.2 ms at the 99th percentile |
+| The same with polling only | 236 ms typical, 477 ms at the 99th percentile |
+| REST API at a constant 1,000 requests/s | 1.1 ms typical, 2.0 ms at the 99th percentile |
+| 10,000 jobs, 8 threads | None claimed twice, none left, in 5 of 5 runs |
 
-You need Docker, CMake 3.25+, Ninja and a C++20 compiler.
+**Chaos tests:** 60 random runs injected 480 faults, killing and freezing workers and PostgreSQL while clients kept posting. All 97,672 acknowledged jobs were done and none was lost; about 3% ran more than once, as at-least-once delivery allows. [CHAOS.md](docs/CHAOS.md) says what was tested and what was not.
+
+## Run your own jobs
+
+```cpp
+#include "taskforge/config.h"
+#include "taskforge/worker_process.h"
+
+int main() {
+    taskforge::HandlerRegistry handlers;
+    handlers.add("order_confirmation", [](taskforge::JobContext& context) -> taskforge::Result {
+        send_email(context.job().payload.at("order_id"));
+        return taskforge::Success{};
+    });
+    // Runs until SIGINT or SIGTERM, and serves /metrics and /healthz.
+    return taskforge::run_worker_process(taskforge::load_config(), std::move(handlers));
+}
+```
+
+A handler returns `Success`, `Retry`, `Permanent` or `Cancelled`, and an exception counts as `Retry`. One that takes more than a few seconds should check `context.cancelled()`. To run workers inside a larger program, use `taskforge::WorkerPool`.
+
+## REST API
+
+For programs that do not use the C++ library. A job posted here is saved in its own transaction.
+
+```bash
+./build/debug/taskforge api
+```
+
+```bash
+curl -i http://127.0.0.1:8080/v1/jobs -H 'Content-Type: application/json' -d '{"type": "email_notification", "payload": {"to": "asha@example.com", "subject": "Hello"}, "idempotency_key": "hello-asha"}'
+```
+
+```text
+HTTP/1.1 201 Created
+Location: /v1/jobs/1
+
+{"created":true,"id":1}
+```
+
+You can also look up and list jobs and retry dead ones: see [API.md](docs/API.md). **The API has no login,** so it listens on `127.0.0.1` only.
+
+## Install
 
 macOS:
 
@@ -91,35 +171,21 @@ Ubuntu 24.04 or Debian 13:
 sudo apt install build-essential cmake ninja-build libpq-dev
 ```
 
-If libpqxx 8 is not installed, CMake builds it from source. The first configure downloads the pinned libraries, so it needs a network connection.
+CMake downloads the other libraries at fixed versions and checks their hashes. If libpqxx 8 is not installed, it builds that too.
 
-### Start the database
+### Step by step, without the demo script
 
 ```bash
-cp .env.example .env
+cp .env.example .env    # then set your own password in it
 ```
-
-Set your own password in `.env`, then run:
 
 ```bash
 docker compose --env-file .env -f deploy/docker-compose.yml up -d --wait
 ```
 
-PostgreSQL listens on `127.0.0.1:54329` only.
-
-### Build
-
 ```bash
-cmake --preset debug
+cmake --preset debug && cmake --build --preset debug
 ```
-
-```bash
-cmake --build --preset debug
-```
-
-### Create the schema
-
-Load the settings from `.env` into your shell, then migrate:
 
 ```bash
 set -a; source .env; set +a
@@ -129,132 +195,59 @@ set -a; source .env; set +a
 ./build/debug/taskforge migrate
 ```
 
-This is safe to repeat: it applies only what is missing. If the database already has a `jobs` table that TaskForge did not create, it stops and changes nothing.
-
-### Try the example
-
-It queues three simulated emails, runs them, and shows a success, a retry and a permanent failure:
-
-```bash
-./build/debug/taskforge_email_example
-```
-
-To run a worker until you press Ctrl-C:
-
 ```bash
 ./build/debug/taskforge worker
 ```
 
-| Setting | Default | Meaning |
-|---|---|---|
-| `TASKFORGE_QUEUE` | `default` | Queue to serve |
-| `TASKFORGE_WORKERS` | 4 | Threads, 1 to 64, each with one connection |
-| `TASKFORGE_POLL_MS` | 500 | Wait between checks when the queue is empty |
-| `TASKFORGE_NOTIFY` | 1 | Announce new jobs, and wake idle workers when one is announced; 0 turns it off. Set it for the API too |
-| `TASKFORGE_FAIR_EVERY` | 10 | Every Nth claim takes the longest-waiting job, whatever its priority; 0 turns it off |
-| `TASKFORGE_LEASE_MS` | 30000 | How long a job stays with a worker that has gone silent |
-| `TASKFORGE_HEARTBEAT_MS` | 10000 | Time between renewals, at most a third of the lease |
-| `TASKFORGE_REAP_MS` | 5000 | Time between searches for expired leases |
-| `TASKFORGE_MAX_RUNTIME_MS` | 900000 | After this, a job is no longer renewed |
-| `TASKFORGE_BACKOFF_BASE_MS` | 1000 | Retry wait: random, up to base × 2^attempt |
-| `TASKFORGE_BACKOFF_CAP_MS` | 300000 | Longest retry wait |
-| `TASKFORGE_SHUTDOWN_MS` | 25000 | Time allowed for running jobs on shutdown |
-| `TASKFORGE_METRICS_PORT` | 9091 | Serves `/metrics` and `/healthz`; 0 turns it off |
-| `TASKFORGE_LOG_LEVEL` | `info` | `debug`, `info`, `warning` or `error` |
+[CONFIGURATION.md](docs/CONFIGURATION.md) lists every setting, and shows how to start the dashboard.
 
-A second worker on the same machine needs its own `TASKFORGE_METRICS_PORT`.
+If CMake cannot find PostgreSQL, tell it where libpq is: `cmake --preset debug -DPostgreSQL_ROOT=/path/to/libpq`.
 
-A running worker reconnects after a database outage, but one that cannot connect when it *starts* prints the reason and exits. Run workers under something that restarts them, such as systemd or Docker's restart policy.
-
-### Use the REST API
-
-Start the API and a worker in two terminals:
+## Test
 
 ```bash
-./build/debug/taskforge api
+ctest --preset debug --parallel 4
 ```
 
-```bash
-./build/debug/taskforge worker
-```
+Each database test makes its own database on the server named by `TASKFORGE_TEST_DB` and removes it afterwards. Without that setting they are skipped, unless `TASKFORGE_REQUIRE_DB=1`.
 
-Then queue a job, and look it up with the ID you get back:
-
-```bash
-curl -i http://127.0.0.1:8080/v1/jobs -H 'Content-Type: application/json' -d '{"type": "email_notification", "payload": {"to": "asha@example.com", "subject": "Hello"}, "idempotency_key": "hello-asha"}'
-```
-
-```bash
-curl http://127.0.0.1:8080/v1/jobs/1
-```
-
-The API has no authentication, so it listens on `127.0.0.1` by default. A job posted here is saved in its own transaction; to save a job together with your own data, use the C++ library. See [the API reference](docs/API.md).
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `TASKFORGE_HTTP_HOST` | `127.0.0.1` | Address to listen on |
-| `TASKFORGE_HTTP_PORT` | 8080 | Port |
-| `TASKFORGE_API_POOL_SIZE` | 8 | Database connections, 1 to 64 |
-
-### See the dashboard
-
-This starts Prometheus and Grafana, about 640 MB to download the first time:
-
-```bash
-docker compose --env-file .env -f deploy/docker-compose.yml --profile monitoring up -d
-```
-
-Open <http://127.0.0.1:3000>. It shows the API on port 8080 and workers on ports 9091 and 9092. Nothing is kept between runs. To stop only the monitoring:
-
-```bash
-docker compose --env-file .env -f deploy/docker-compose.yml --profile monitoring rm -sf grafana prometheus
-```
-
-On Linux, containers cannot reach programs that listen only on `127.0.0.1`. Set `TASKFORGE_HTTP_HOST` to the Docker bridge address, usually `172.17.0.1`, and never to a public one.
-
-### Test
-
-```bash
-ctest --preset debug
-```
-
-Each database test creates its own database on the server named by `TASKFORGE_TEST_DB` and drops it afterwards. It never touches your development data. Without that setting, database tests are skipped; `TASKFORGE_REQUIRE_DB=1` makes them fail instead. A test that is killed can leave a `taskforge_test_...` database behind, which is safe to drop.
-
-To kill and freeze workers and PostgreSQL while jobs are being posted (it uses its own container):
-
-```bash
-tests/chaos/run.sh
-```
-
-| Preset | Use |
+| Command | What it does |
 |---|---|
-| `debug` | Everyday work |
-| `asan` | Memory errors and undefined behaviour |
-| `tsan` | Data races |
-| `release` | Benchmarks: optimised, with debug symbols |
+| `cmake --preset asan` or `tsan` | Builds with sanitizers for memory errors or data races |
+| `scripts/check_code.sh` | Checks formatting and looks for likely bugs |
+| `tests/chaos/run.sh` | One random chaos run, about 20 seconds |
 
-### Changing the schema
+Every pull request runs all the tests on Linux with GCC, and with Clang under both sanitizer builds, plus the examples and a chaos run. macOS gets a build and the tests that need no database. [TESTING.md](docs/TESTING.md) has the details.
 
-Add the next numbered file to `migrations/`, such as `003_add_something.sql`, and rebuild. Never edit a migration that has been applied; `migrate` detects that and refuses to run.
+## Before you rely on it
 
-### If CMake cannot find PostgreSQL
+- **Set `idle_in_transaction_session_timeout` on the database.** One forgotten open transaction, even in an unrelated tool, stops PostgreSQL from cleaning up. In a test, throughput was 13 times lower after 60,000 jobs.
+- **Run workers under something that restarts them,** such as systemd or Docker. One that cannot connect when it starts prints the reason and exits.
+- **Watch `taskforge_oldest_due_job_age_seconds`.** If it keeps growing, jobs arrive faster than they are done.
+- **Finished jobs stay in the table** until you delete them.
 
-On macOS, CMake asks Homebrew where `libpq` is. If yours is somewhere else, set `PostgreSQL_ROOT`:
+## What could come next
 
-```bash
-cmake --preset debug -DPostgreSQL_ROOT=/path/to/libpq
-```
+- Deleting or archiving finished jobs
+- Claiming several jobs at once, which doubled the rate for very short jobs in a test
+- Limits for each queue across processes
+- Authentication for the API
+
+## Technology
+
+C++20, PostgreSQL 16, [libpqxx](https://github.com/jtv/libpqxx), [cpp-httplib](https://github.com/yhirose/cpp-httplib), [nlohmann/json](https://github.com/nlohmann/json), [spdlog](https://github.com/gabime/spdlog), [prometheus-cpp](https://github.com/jupp0r/prometheus-cpp), GoogleTest, CMake, Docker Compose, Grafana and GitHub Actions.
 
 ## Documentation
 
-- [Design](docs/DESIGN.md)
-- [REST API](docs/API.md)
-- [Testing](docs/TESTING.md)
-- [Decisions](docs/DECISIONS.md)
-- [Benchmarks](docs/BENCHMARKS.md)
-- [Chaos test report](docs/CHAOS.md)
-- [Bugs found](BUGS_FOUND.md)
-- [Learning log](LEARNING_LOG.md)
+| | |
+|---|---|
+| [Design](docs/DESIGN.md) | Architecture, SQL and failure handling |
+| [Decisions](docs/DECISIONS.md) | Alternatives and trade-offs |
+| [Limitations](docs/LIMITATIONS.md) | What it does not do, and security |
+| [API](docs/API.md), [Configuration](docs/CONFIGURATION.md) | Reference |
+| [Testing](docs/TESTING.md), [Chaos report](docs/CHAOS.md), [Benchmarks](docs/BENCHMARKS.md) | Evidence |
+| [Bugs found](BUGS_FOUND.md) | Real defects, their causes and their tests |
+| [Learning log](LEARNING_LOG.md), [Changelog](CHANGELOG.md) | History |
 
 ## Licence
 

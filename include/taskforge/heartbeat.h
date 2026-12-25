@@ -50,6 +50,8 @@ public:
     explicit HeartbeatManager(HeartbeatOptions options,
                               std::shared_ptr<Metrics> metrics = std::make_shared<Metrics>());
     ~HeartbeatManager();  // calls stop()
+    HeartbeatManager(const HeartbeatManager&) = delete;
+    HeartbeatManager& operator=(const HeartbeatManager&) = delete;
 
     void start();
     // Stops renewing. Jobs still held then lose their leases in time.
@@ -77,9 +79,9 @@ private:
     const std::shared_ptr<Metrics> metrics_;
     std::mutex mutex_;
     std::condition_variable stop_requested_;
-    HeldClaims held_;  // guarded by mutex_
+    HeldClaims held_;                              // guarded by mutex_
     CancelReason cancel_new_{CancelReason::None};  // guarded by mutex_
-    bool stopping_{false};                // guarded by mutex_
+    bool stopping_{false};                         // guarded by mutex_
     BackgroundThread thread_;
 };
 

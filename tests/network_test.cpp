@@ -32,8 +32,8 @@ protected:
         }
         const auto connection = connect();
         const std::string settings = connection.connection_string();
-        proxy_ = std::make_unique<taskforge::testing::CuttingProxy>(
-            option(settings, "host", "127.0.0.1"), option(settings, "port", "5432"));
+        proxy_ = std::make_unique<taskforge::testing::CuttingProxy>(option(settings, "host", "127.0.0.1"),
+                                                                    option(settings, "port", "5432"));
     }
 
     static std::string option(const std::string& settings, const std::string& name,
@@ -46,8 +46,12 @@ protected:
     taskforge::WorkerOptions through_proxy() const {
         return {.database_url = connection_string() + " host=127.0.0.1 hostaddr=127.0.0.1 port=" +
                                 std::to_string(proxy_->port()) + " sslmode=disable gssencmode=disable",
-                .workers = 1, .poll_interval = 20ms, .lease = 2s, .heartbeat = 200ms,
-                .reap_interval = 1h, .backoff = {.base = 0ms}};
+                .workers = 1,
+                .poll_interval = 20ms,
+                .lease = 2s,
+                .heartbeat = 200ms,
+                .reap_interval = 1h,
+                .backoff = {.base = 0ms}};
     }
 
     void add_job() const {
@@ -75,16 +79,19 @@ protected:
 TEST_F(NetworkTest, CutOffWorkerGivesUpAndAnotherFinishesTheJob) {
     add_job();
     std::atomic<bool> gave_up{false};
-    taskforge::WorkerPool cut_off(through_proxy(), handling([&](JobContext& context) -> Result {
-        proxy_->freeze(true);
-        gave_up = !context.sleep_for(40s);  // told by its own clock; nothing else can reach it
-        return taskforge::Success{};        // a late result, which must not count
-    }));
+    taskforge::WorkerPool cut_off(
+        through_proxy(), handling([&](JobContext& context) -> Result {
+            proxy_->freeze(true);
+            gave_up = !context.sleep_for(40s);  // told by its own clock; nothing else can reach it
+            return taskforge::Success{};        // a late result, which must not count
+        }));
     cut_off.start();
     ASSERT_TRUE(eventually([&] { return gave_up.load(); }));
 
-    taskforge::WorkerPool healthy({.database_url = connection_string(), .workers = 1,
-                                   .poll_interval = 20ms, .reap_interval = 50ms,
+    taskforge::WorkerPool healthy({.database_url = connection_string(),
+                                   .workers = 1,
+                                   .poll_interval = 20ms,
+                                   .reap_interval = 50ms,
                                    .backoff = {.base = 0ms}},
                                   handling([](JobContext&) -> Result { return taskforge::Success{}; }));
     healthy.start();
@@ -103,10 +110,10 @@ TEST_F(NetworkTest, ShutdownKeepsItsDeadlineWhenTheNetworkIsStuck) {
     auto busy = through_proxy();
     busy.reap_interval = 20ms;  // so that every background thread uses the network
     taskforge::WorkerPool pool(busy, handling([&](JobContext& context) -> Result {
-        running = true;
-        context.sleep_for(40s);
-        return taskforge::Cancelled{};
-    }));
+                                   running = true;
+                                   context.sleep_for(40s);
+                                   return taskforge::Cancelled{};
+                               }));
     pool.start();
     ASSERT_TRUE(eventually([&] { return running.load(); }));
     proxy_->freeze(true);

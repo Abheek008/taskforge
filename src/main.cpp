@@ -10,6 +10,7 @@
 #include "email_notification/email_handler.h"
 #include "stop_signals.h"
 #include "taskforge/config.h"
+#include "taskforge/connection.h"
 #include "taskforge/connection_pool.h"
 #include "taskforge/http_api.h"
 #include "taskforge/job_service.h"
@@ -31,7 +32,7 @@ constexpr std::string_view usage =
 
 int run_migrate() {
     const taskforge::Config config = taskforge::load_config();
-    pqxx::connection connection(config.database_url);
+    pqxx::connection connection = taskforge::open_connection(config.database_url);
 
     const auto applied = taskforge::migrate(connection);
     for (const auto& migration : applied) {

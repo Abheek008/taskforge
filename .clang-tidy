@@ -1,0 +1,25 @@
+# Checked in CI with clang-tidy 18. Bugs and performance only; style is left to
+# clang-format and review. Switched off: checks that fight clear code for no
+# measurable gain, getenv (called only at start), and value(), which throws.
+Checks: >
+  -*,
+  bugprone-*,
+  concurrency-*,
+  performance-*,
+  misc-unused-*,
+  modernize-use-override,
+  modernize-use-nullptr,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-special-member-functions,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-exception-escape,
+  -bugprone-unchecked-optional-access,
+  -concurrency-mt-unsafe,
+  -performance-enum-size,
+  -performance-inefficient-string-concatenation,
+  -performance-inefficient-vector-operation
+WarningsAsErrors: '*'
+CheckOptions:
+  cppcoreguidelines-special-member-functions.AllowMissingMoveFunctionsWhenCopyIsDeleted: true
+  cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor: true
+HeaderFilterRegex: '(include/taskforge|src|examples|bench)/.*'

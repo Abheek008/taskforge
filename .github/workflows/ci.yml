@@ -14,6 +14,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  checks:
+    name: Formatting and likely bugs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ninja-build libpq-dev clang-format-18 clang-tidy-18
+      - name: Check
+        run: scripts/check_code.sh
+
   linux:
     name: Linux, ${{ matrix.compiler }}, ${{ matrix.preset }}
     runs-on: ubuntu-24.04
@@ -62,7 +77,24 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Test
         run: ctest --preset ${{ matrix.preset }} --parallel 4
-      - name: Kill workers and PostgreSQL under load
+      - name: Run the examples
+        if: matrix.preset == 'debug'
+        env:
+          TASKFORGE_DATABASE_URL: ${{ env.TASKFORGE_TEST_DB }}
+        run: |
+          build/debug/taskforge migrate
+          build/debug/taskforge_orders_example
+          build/debug/taskforge_email_example
+      - name: Check that the benchmark program works
+        if: matrix.preset == 'debug'
+        env:
+          TASKFORGE_DATABASE_URL: ${{ env.TASKFORGE_TEST_DB }}
+        run: |
+          psql "$TASKFORGE_TEST_DB" -c 'CREATE DATABASE bench'
+          export TASKFORGE_DATABASE_URL="$TASKFORGE_TEST_DB dbname=bench"
+          build/debug/taskforge migrate
+          build/debug/taskforge_bench drain jobs=500 workers=4
+      - name: Inject random faults under load
         if: matrix.preset == 'debug'
         run: tests/chaos/run.sh
 

@@ -12,6 +12,8 @@ class MonitoringServer {
 public:
     explicit MonitoringServer(std::shared_ptr<Metrics> metrics);
     ~MonitoringServer();  // calls stop()
+    MonitoringServer(const MonitoringServer&) = delete;
+    MonitoringServer& operator=(const MonitoringServer&) = delete;
 
     // As HttpApi::start().
     int start(const std::string& host, int port);

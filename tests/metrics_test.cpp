@@ -47,13 +47,26 @@ TEST(MetricsTest, CountsOutcomes) {
 
 TEST(MetricsTest, EmptiedQueueGoesToZero) {
     Metrics metrics;
-    metrics.set_queue_stats({{.queue = "a", .pending = 5, .oldest_due_seconds = 9}, {.queue = "b", .dead = 1}});
+    metrics.set_queue_stats(
+        {{.queue = "a", .pending = 5, .oldest_due_seconds = 9}, {.queue = "b", .dead = 1}});
     metrics.set_queue_stats({{.queue = "b", .dead = 1}});
 
     const auto text = metrics.render();
     EXPECT_EQ(value(text, R"(queue_depth{queue="a",status="pending"})"), 0);
     EXPECT_EQ(value(text, R"(oldest_due_job_age_seconds{queue="a"})"), 0);
     EXPECT_EQ(value(text, R"(queue_depth{queue="b",status="dead"})"), 1);
+}
+
+// A worker recovers jobs of every queue, so it must be ready to count for them.
+TEST(MetricsTest, RecoveryIsCountedFromZeroForEveryQueueSeen) {
+    Metrics metrics;
+    metrics.set_queue_stats({{.queue = "not-ours", .running = 1}});
+
+    const auto text = metrics.render();
+    EXPECT_EQ(value(text, R"(leases_expired_total{now="pending",queue="not-ours"})"), 0);
+    EXPECT_EQ(value(text, R"(leases_expired_total{now="dead",queue="not-ours"})"), 0);
+    EXPECT_EQ(value(text, R"(job_retries_total{queue="not-ours"})"), 0);
+    EXPECT_EQ(value(text, R"(jobs_dead_total{queue="not-ours"})"), 0);
 }
 
 TEST(MetricsTest, MonitoringServerAnswers) {
@@ -102,11 +115,11 @@ TEST_F(MetricsDatabaseTest, RareEventsAreCountedFromZero) {
     pool.start();
 
     const auto text = metrics->render();
-    for (const std::string series : {
-             R"(jobs_completed_total{queue="q",type="good"})", R"(job_failures_total{queue="q",type="good"})",
-             R"(job_failures_total{queue="q",type="unknown"})", R"(job_retries_total{queue="q"})",
-             R"(jobs_dead_total{queue="q"})", R"(leases_expired_total{now="pending",queue="q"})",
-             R"(leases_expired_total{now="dead",queue="q"})", R"(results_discarded_total{queue="q"})"}) {
+    for (const std::string series :
+         {R"(jobs_completed_total{queue="q",type="good"})", R"(job_failures_total{queue="q",type="good"})",
+          R"(job_failures_total{queue="q",type="unknown"})", R"(job_retries_total{queue="q"})",
+          R"(jobs_dead_total{queue="q"})", R"(leases_expired_total{now="pending",queue="q"})",
+          R"(leases_expired_total{now="dead",queue="q"})", R"(results_discarded_total{queue="q"})"}) {
         EXPECT_EQ(value(text, series), 0) << series;
     }
 }
@@ -123,8 +136,9 @@ TEST_F(MetricsDatabaseTest, WorkerReportsWhatHappened) {
     handlers.add("good", [](taskforge::JobContext&) -> taskforge::Result { return taskforge::Success{}; });
     handlers.add("bad", [](taskforge::JobContext&) -> taskforge::Result { return taskforge::Retry{"no"}; });
     auto metrics = std::make_shared<Metrics>();
-    taskforge::WorkerPool pool({.database_url = connection_string(), .workers = 2, .poll_interval = 20ms,
-                                .reap_interval = 50ms}, std::move(handlers), metrics);
+    taskforge::WorkerPool pool(
+        {.database_url = connection_string(), .workers = 2, .poll_interval = 20ms, .reap_interval = 50ms},
+        std::move(handlers), metrics);
     pool.start();
 
     const auto has = [&](const std::string& series, double expected) {

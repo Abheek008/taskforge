@@ -342,3 +342,30 @@ Always say where they were measured, and that everything shared one laptop.
 ### My notes
 
 _Write the answers, and anything that surprised you, in your own words._
+
+## Phase 6: release
+
+### What changed
+
+- An orders example that shows the whole idea, and a script that runs it from a fresh clone.
+- Formatting and static analysis, checked in CI.
+- A security review, which found one leak.
+- README, limitations, configuration and changelog.
+
+### Concepts
+
+- **Errors carry data.** PostgreSQL's helpful message quoted the part of the connection string it could not read, which was the password. Check what an error says before logging it.
+- **Security is also what you admit.** An API without a login is acceptable if it listens on one computer and the documentation says so plainly.
+- **Static analysis needs judgement.** Of 121 findings, a handful were worth fixing. The checks that only argue about taste were switched off, with the reason written down.
+- **A clean clone is the real test.** Everything works on the computer where it was written.
+- **Documentation is a promise.** Each command in the README was run, and each number can be traced to a file.
+
+### Questions
+
+1. Explain the project in two minutes without notes.
+2. Which three things would you tell someone who wants to run this in production?
+3. What is the difference between "no job was lost in 60 runs" and "no job can be lost"?
+
+### My notes
+
+_Write the answers, and anything that surprised you, in your own words._

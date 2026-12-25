@@ -15,7 +15,10 @@ class BackgroundThread {
 public:
     using Deadline = std::optional<std::chrono::steady_clock::time_point>;
 
+    BackgroundThread() = default;
     ~BackgroundThread() { join_by(std::nullopt); }
+    BackgroundThread(const BackgroundThread&) = delete;
+    BackgroundThread& operator=(const BackgroundThread&) = delete;
 
     void start(std::function<void()> work) {
         std::packaged_task<void()> task(std::move(work));

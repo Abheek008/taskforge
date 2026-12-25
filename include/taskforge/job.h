@@ -11,12 +11,7 @@
 
 namespace taskforge {
 
-enum class JobStatus {
-    Pending,
-    Running,
-    Done,
-    Dead
-};
+enum class JobStatus { Pending, Running, Done, Dead };
 
 // The spelling used in the database and the API.
 std::string_view to_string(JobStatus status);

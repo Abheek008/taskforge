@@ -46,8 +46,7 @@ std::size_t check_history(pqxx::work& tx, std::span<const Migration> migrations)
 }
 
 // Applies the next missing migration, or returns nothing if there is none.
-std::optional<Migration> apply_next(pqxx::connection& connection,
-                                    std::span<const Migration> migrations) {
+std::optional<Migration> apply_next(pqxx::connection& connection, std::span<const Migration> migrations) {
     pqxx::work tx(connection);
 
     // Held until this transaction ends. A second process waits here, then sees
@@ -76,8 +75,7 @@ std::optional<Migration> apply_next(pqxx::connection& connection,
     try {
         tx.exec(next.sql);
     } catch (const pqxx::sql_error& error) {
-        throw MigrationError(label(next.version, next.name) +
-                             " failed and was rolled back: " + error.what());
+        throw MigrationError(label(next.version, next.name) + " failed and was rolled back: " + error.what());
     }
     tx.exec("INSERT INTO schema_migrations (version, name, checksum) VALUES ($1, $2, md5($3))",
             pqxx::params{next.version, next.name, next.sql});
@@ -87,8 +85,7 @@ std::optional<Migration> apply_next(pqxx::connection& connection,
 
 }  // namespace
 
-std::vector<Migration> migrate(pqxx::connection& connection,
-                               std::span<const Migration> migrations) {
+std::vector<Migration> migrate(pqxx::connection& connection, std::span<const Migration> migrations) {
     check_numbering(migrations);
 
     std::vector<Migration> applied;

@@ -21,6 +21,8 @@ public:
     // each connection, because some may have been missed. It must not throw.
     Listener(std::string database_url, std::string queue, std::function<void()> on_jobs);
     ~Listener();  // calls stop()
+    Listener(const Listener&) = delete;
+    Listener& operator=(const Listener&) = delete;
 
     void start();
     // Returns false if the thread is still busy at the deadline, for example

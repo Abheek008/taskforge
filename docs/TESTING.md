@@ -99,11 +99,16 @@ Database outages inside the test suite are simulated by closing a test database 
 
 ## CI
 
-| Job | Runs |
-|---|---|
-| Linux, GCC 13 | Full suite with PostgreSQL 16 |
-| Linux, Clang, address and undefined-behaviour sanitizers | Full suite |
-| Linux, Clang, thread sanitizer | Concurrency and worker tests |
-| macOS | Build and unit tests; no PostgreSQL there, so database tests are skipped |
+GitHub Actions runs these for every pull request and for `main`:
 
-Jobs run in parallel, and CTest runs test processes in parallel within each. Formatting and static analysis are added in Phase 6. libpq and libpqxx may need narrow thread-sanitizer suppressions; each one must be explained.
+| Job | What it runs |
+|---|---|
+| Formatting and likely bugs | clang-format and clang-tidy 18 (`scripts/check_code.sh`) |
+| Linux, GCC 13 | **All tests** with PostgreSQL 16, both examples, a small benchmark, and one random chaos run |
+| Linux, Clang 18, address and undefined-behaviour sanitizers | **All tests** |
+| Linux, Clang 18, thread sanitizer | **All tests** |
+| macOS | Build, and the tests that need no database. **The database tests are skipped there,** because GitHub's macOS machines cannot run the container |
+
+On Linux, `TASKFORGE_REQUIRE_DB=1` turns a skipped database test into a failure.
+
+**Not run in CI:** the 60-run chaos series, the full benchmarks, the Grafana dashboard, and the optimised build. They were run by hand on macOS.

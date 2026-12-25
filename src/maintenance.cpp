@@ -72,8 +72,12 @@ void Maintenance::reap(pqxx::connection& connection) {
         for (const auto& job : reaped) {
             metrics_->lease_expired(job);
             log_event(spdlog::level::warn, "lease_expired",
-                      {{"worker_id", options_.worker_id}, {"job_id", job.id}, {"queue", job.queue},
-                       {"type", job.type}, {"attempt", job.attempts}, {"status", to_string(job.status)}});
+                      {{"worker_id", options_.worker_id},
+                       {"job_id", job.id},
+                       {"queue", job.queue},
+                       {"type", job.type},
+                       {"attempt", job.attempts},
+                       {"status", to_string(job.status)}});
         }
         if (reaped.size() < static_cast<std::size_t>(reap_batch)) {
             return;

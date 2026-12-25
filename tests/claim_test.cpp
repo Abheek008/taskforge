@@ -58,9 +58,7 @@ protected:
     }
 
     // Fails with a database error, rather than hanging, if a claim waits.
-    static void forbid_waiting(pqxx::work& tx) {
-        tx.exec("SET LOCAL lock_timeout = '2s'");
-    }
+    static void forbid_waiting(pqxx::work& tx) { tx.exec("SET LOCAL lock_timeout = '2s'"); }
 
     void claim_everything_concurrently(int jobs, int workers, int batch) const;
 };
@@ -105,10 +103,8 @@ TEST_F(ClaimTest, FollowsPriorityThenDueTimeThenId) {
             ('t', -1, now() - interval '9 min')    -- 5
     )");
 
-    EXPECT_EQ(ids(claim_and_commit({.worker_id = "w", .limit = 3})),
-              (std::vector<std::int64_t>{3, 2, 4}));
-    EXPECT_EQ(ids(claim_and_commit({.worker_id = "w", .limit = 3})),
-              (std::vector<std::int64_t>{1, 5}));
+    EXPECT_EQ(ids(claim_and_commit({.worker_id = "w", .limit = 3})), (std::vector<std::int64_t>{3, 2, 4}));
+    EXPECT_EQ(ids(claim_and_commit({.worker_id = "w", .limit = 3})), (std::vector<std::int64_t>{1, 5}));
 }
 
 TEST_F(ClaimTest, LeavesJobsThatAreNotEligible) {
@@ -135,8 +131,7 @@ TEST_F(ClaimTest, FillsBatchAcrossPriorities) {
             ('t', -1000, now())                   -- 6
     )");
 
-    EXPECT_EQ(ids(claim_and_commit({.worker_id = "w", .limit = 3})),
-              (std::vector<std::int64_t>{2, 5, 4}));
+    EXPECT_EQ(ids(claim_and_commit({.worker_id = "w", .limit = 3})), (std::vector<std::int64_t>{2, 5, 4}));
     EXPECT_EQ(ids(claim_and_commit({.worker_id = "w", .limit = 3})), std::vector<std::int64_t>{6});
     EXPECT_EQ(find(1).status, JobStatus::Pending);
     EXPECT_EQ(find(3).status, JobStatus::Pending);
@@ -151,8 +146,7 @@ TEST_F(ClaimTest, LongestDueIgnoresPriority) {
             ('t', 5, now() - interval '4 min'),   -- 4
             ('t', 1, now() + interval '1 hour')   -- 5: not due
     )");
-    const ClaimRequest request{
-        .worker_id = "w", .limit = 5, .order = taskforge::ClaimOrder::LongestDue};
+    const ClaimRequest request{.worker_id = "w", .limit = 5, .order = taskforge::ClaimOrder::LongestDue};
 
     std::vector<std::int64_t> order;
     for (auto claimed = claim_and_commit(request); !claimed.empty(); claimed = claim_and_commit(request)) {
@@ -197,8 +191,9 @@ TEST_F(ClaimTest, DelayedJobIsClaimedOnlyWhenDue) {
 // Guards the shape of the query, not its speed: the old one read every future
 // job, about a thousand pages here.
 TEST_F(ClaimTest, FutureJobsOfHigherPriorityAreNotRead) {
-    execute("INSERT INTO jobs (type, priority, run_at) SELECT 't', 5, now() + i * interval '1 hour' "
-            "FROM generate_series(1, 50000) i");
+    execute(
+        "INSERT INTO jobs (type, priority, run_at) SELECT 't', 5, now() + i * interval '1 hour' "
+        "FROM generate_series(1, 50000) i");
     execute("INSERT INTO jobs (type) VALUES ('t')");
     execute("ANALYZE jobs");
     const auto pages_read = [&] {
@@ -206,8 +201,12 @@ TEST_F(ClaimTest, FutureJobsOfHigherPriorityAreNotRead) {
         pqxx::nontransaction tx(connection);
         // Reported once a session ends or is idle, so ask for it explicitly.
         tx.exec("SELECT pg_stat_force_next_flush()");
-        return tx.exec("SELECT idx_blks_hit + idx_blks_read FROM pg_statio_user_tables "
-                       "WHERE relname = 'jobs'").one_field().as<std::int64_t>();
+        return tx
+            .exec(
+                "SELECT idx_blks_hit + idx_blks_read FROM pg_statio_user_tables "
+                "WHERE relname = 'jobs'")
+            .one_field()
+            .as<std::int64_t>();
     };
     const auto before = pages_read();
     ASSERT_EQ(claim_and_commit({.worker_id = "w"}).at(0).id, 50'001);

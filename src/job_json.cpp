@@ -34,8 +34,8 @@ Integer read_integer(const std::string& field, const nlohmann::json& value) {
     constexpr auto max = std::numeric_limits<Integer>::max();
     constexpr auto min = std::numeric_limits<Integer>::min();
     const bool fits = value.is_number_unsigned()
-        ? value.get<std::uint64_t>() <= static_cast<std::uint64_t>(max)
-        : value.get<std::int64_t>() >= min && value.get<std::int64_t>() <= max;
+                          ? value.get<std::uint64_t>() <= static_cast<std::uint64_t>(max)
+                          : value.get<std::int64_t>() >= min && value.get<std::int64_t>() <= max;
     if (!fits) {
         throw InvalidJob(field, "is out of range");
     }
@@ -53,18 +53,15 @@ std::string format_timestamp(Timestamp time) {
     const hh_mm_ss clock{floor<milliseconds>(time - day)};
 
     char text[64];
-    std::snprintf(text, sizeof text, "%04d-%02u-%02uT%02d:%02d:%02d.%03dZ",
-                  static_cast<int>(date.year()), static_cast<unsigned>(date.month()),
-                  static_cast<unsigned>(date.day()), static_cast<int>(clock.hours().count()),
-                  static_cast<int>(clock.minutes().count()),
-                  static_cast<int>(clock.seconds().count()),
-                  static_cast<int>(clock.subseconds().count()));
+    std::snprintf(text, sizeof text, "%04d-%02u-%02uT%02d:%02d:%02d.%03dZ", static_cast<int>(date.year()),
+                  static_cast<unsigned>(date.month()), static_cast<unsigned>(date.day()),
+                  static_cast<int>(clock.hours().count()), static_cast<int>(clock.minutes().count()),
+                  static_cast<int>(clock.seconds().count()), static_cast<int>(clock.subseconds().count()));
     return text;
 }
 
 std::optional<Timestamp> parse_timestamp(const std::string& text) {
-    static const std::regex pattern(
-        R"((\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?Z)");
+    static const std::regex pattern(R"((\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?Z)");
     std::smatch part;
     if (!std::regex_match(text, part, pattern)) {
         return std::nullopt;

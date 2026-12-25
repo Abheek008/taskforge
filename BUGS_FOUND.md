@@ -2,6 +2,16 @@
 
 Real defects found while building TaskForge, newest first. "Actual" is what was observed, not a guess. Each has a test that fails without its fix, unless noted.
 
+## 14. A mistyped connection string showed its password
+
+- **Failure scenario:** `TASKFORGE_DATABASE_URL` contains a password with a stray `%`, a space or a missing quote.
+- **Expected:** A clear error without the password.
+- **Actual:** `invalid percent-encoded token: "hunter2%zz"`, on the screen and in the logs.
+- **Root cause:** PostgreSQL's client library quotes the part that it could not read, and the message was passed on.
+- **Fix:** All connections are opened in one function, which replaces that message.
+- **Regression test:** `ConnectionTest.BadConnectionStringDoesNotRevealPassword`
+- **How it was found:** The security review before release.
+
 ## 13. The load generator measured itself
 
 - **Failure scenario:** Measuring how long a job waits before it starts, at a steady 50 jobs a second.
@@ -29,8 +39,9 @@ Real defects found while building TaskForge, newest first. "Actual" is what was 
 - **Actual:** It stayed at 0, although the counter itself said 2.
 - **Root cause:** Counters appeared only with their first event. Prometheus measures the change between two readings, and there was no earlier reading.
 - **Fix:** Workers publish their counters at zero when they start.
-- **Regression test:** `MetricsDatabaseTest.RareEventsAreCountedFromZero`
-- **How it was found:** Killing a worker while watching the new dashboard.
+- **The fix was incomplete.** A worker recovers jobs of *every* queue, but published zeros only for its own, so the problem was still there with two queues. It now does so for each queue that it sees in the database.
+- **Regression tests:** `MetricsDatabaseTest.RareEventsAreCountedFromZero`, `MetricsTest.RecoveryIsCountedFromZeroForEveryQueueSeen`
+- **How it was found:** Killing a worker while watching the new dashboard, and again while taking the picture for the README.
 
 ## 10. Future jobs slowed down claiming
 

@@ -41,9 +41,7 @@ protected:
     }
 
     Job claim(const std::string& worker) const {
-        return with_repository([&](JobRepository& r) {
-            return r.claim({.worker_id = worker}).at(0);
-        });
+        return with_repository([&](JobRepository& r) { return r.claim({.worker_id = worker}).at(0); });
     }
 
     Job reload(const Job& job) const {
@@ -65,8 +63,7 @@ protected:
     void expire(const Job& job) const {
         auto connection = connect();
         pqxx::work tx(connection);
-        tx.exec("UPDATE jobs SET lease_until = now() - interval '1 ms' WHERE id = $1",
-                pqxx::params{job.id});
+        tx.exec("UPDATE jobs SET lease_until = now() - interval '1 ms' WHERE id = $1", pqxx::params{job.id});
         tx.commit();
     }
 
@@ -74,8 +71,10 @@ protected:
     void take_away(const Job& job) const {
         auto connection = connect();
         pqxx::work tx(connection);
-        tx.exec("UPDATE jobs SET status = 'pending', lease_owner = NULL, lease_until = NULL, "
-                "heartbeat_at = NULL WHERE id = $1", pqxx::params{job.id});
+        tx.exec(
+            "UPDATE jobs SET status = 'pending', lease_owner = NULL, lease_until = NULL, "
+            "heartbeat_at = NULL WHERE id = $1",
+            pqxx::params{job.id});
         tx.commit();
     }
 };

@@ -14,8 +14,7 @@ std::chrono::milliseconds max_backoff(const BackoffPolicy& policy, int attempt) 
     return wait;
 }
 
-std::chrono::milliseconds random_backoff(const BackoffPolicy& policy, int attempt,
-                                         std::minstd_rand& random) {
+std::chrono::milliseconds random_backoff(const BackoffPolicy& policy, int attempt, std::minstd_rand& random) {
     std::uniform_int_distribution<std::int64_t> wait(0, max_backoff(policy, attempt).count());
     return std::chrono::milliseconds{wait(random)};
 }

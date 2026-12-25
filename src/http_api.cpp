@@ -34,8 +34,8 @@ constexpr int max_page_size = 100;
 bool is_json(const Request& request) {
     std::string type = request.get_header_value("Content-Type");
     type = type.substr(0, type.find(';'));
-    type.erase(std::remove_if(type.begin(), type.end(),
-                              [](unsigned char c) { return std::isspace(c) != 0; }), type.end());
+    type.erase(std::remove_if(type.begin(), type.end(), [](unsigned char c) { return std::isspace(c) != 0; }),
+               type.end());
     std::transform(type.begin(), type.end(), type.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return type == "application/json";
@@ -147,10 +147,11 @@ void list_jobs(JobService& service, const Request& request, Response& response) 
         item.erase("payload");
         items.push_back(std::move(item));
     }
-    send_json(response, 200, {
-        {"jobs", std::move(items)},
-        {"next_cursor", more ? json(std::to_string(jobs.back().id)) : json(nullptr)},
-    });
+    send_json(response, 200,
+              {
+                  {"jobs", std::move(items)},
+                  {"next_cursor", more ? json(std::to_string(jobs.back().id)) : json(nullptr)},
+              });
 }
 
 void send_exception(const std::exception_ptr& exception, Response& response) {
@@ -185,10 +186,10 @@ struct HttpApi::Impl {
     HttpServer server;
 };
 
-HttpApi::HttpApi(JobService& service, int threads, std::shared_ptr<Metrics> metrics)
+HttpApi::HttpApi(JobService& service, int threads, const std::shared_ptr<Metrics>& metrics)
     : impl_(std::make_unique<Impl>(threads)) {
     auto& server = impl_->server.routes;
-    server.set_exception_handler([](const Request&, Response& response, std::exception_ptr error) {
+    server.set_exception_handler([](const Request&, Response& response, const std::exception_ptr& error) {
         send_exception(error, response);
     });
     server.set_logger([](const Request& request, const Response& response) {

@@ -47,10 +47,8 @@ void send_not_found(Response& response) {
 }
 
 HttpServer::HttpServer(int threads) {
-    routes.new_task_queue = [threads] {
-        return new httplib::ThreadPool(static_cast<std::size_t>(threads));
-    };
-    routes.set_payload_max_length(256 * 1024);
+    routes.new_task_queue = [threads] { return new httplib::ThreadPool(static_cast<std::size_t>(threads)); };
+    routes.set_payload_max_length(std::size_t{256} * 1024);
     routes.set_read_timeout(std::chrono::seconds{5});
     routes.set_write_timeout(std::chrono::seconds{5});
     // The default options let two servers share a port, which would hide a
@@ -92,9 +90,8 @@ void HttpServer::stop() {
 
 void HttpServer::add_monitoring(std::shared_ptr<Metrics> metrics) {
     // Does not touch the database: restarting this process would not fix it.
-    routes.Get("/healthz", [](const Request&, Response& response) {
-        send_json(response, 200, {{"status", "ok"}});
-    });
+    routes.Get("/healthz",
+               [](const Request&, Response& response) { send_json(response, 200, {{"status", "ok"}}); });
     routes.Get("/metrics", [metrics = std::move(metrics)](const Request&, Response& response) {
         response.set_content(metrics->render(), "text/plain; version=0.0.4; charset=utf-8");
     });
@@ -104,8 +101,7 @@ struct MonitoringServer::Impl {
     HttpServer server{2};
 };
 
-MonitoringServer::MonitoringServer(std::shared_ptr<Metrics> metrics)
-    : impl_(std::make_unique<Impl>()) {
+MonitoringServer::MonitoringServer(std::shared_ptr<Metrics> metrics) : impl_(std::make_unique<Impl>()) {
     impl_->server.add_monitoring(std::move(metrics));
 }
 

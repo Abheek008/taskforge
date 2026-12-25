@@ -543,44 +543,38 @@ A dead job keeps its last error, number of attempts, and its created, started an
 - `jobs_enqueued_total` covers API requests only. A library call cannot know whether its caller will commit.
 - Enqueue-to-start is `started_at - greatest(created_at, run_at)` on the first attempt only. `created_at` is when the enqueuing transaction *began*, so a long transaction inflates it.
 - Depth is sampled every 15 seconds with one count per status. Each worker process reports the same database-wide value, so dashboards must use `max`, not `sum`.
-- Workers publish their counters at zero when they start. Prometheus measures increases, so it would otherwise miss the first event of each kind.
+- Workers publish their counters at zero when they start, and those for recovered jobs for every queue that they see. Prometheus measures increases, so it would otherwise miss the first event of each kind.
 - Job IDs are never labels. Workers report unregistered types as `unknown`, so `type` cannot grow without limit. `queue` comes from clients, which is acceptable only while the API is local.
 
 ## 9. Configuration
 
 Settings come from environment variables, are checked once at start, and stop the process with a clear message if invalid.
 
-| Variable | Default |
-|---|---|
-| `TASKFORGE_DATABASE_URL` | Required, never logged |
-| `TASKFORGE_HTTP_HOST`, `TASKFORGE_HTTP_PORT` | `127.0.0.1`, `8080` |
-| `TASKFORGE_METRICS_PORT` | 9091, used by workers; 0 turns it off |
-| `TASKFORGE_API_POOL_SIZE` | 8 |
-| `TASKFORGE_QUEUE`, `TASKFORGE_WORKERS` | `default`, 4 |
-| `TASKFORGE_POLL_MS` | 500 |
-| `TASKFORGE_NOTIFY`, `TASKFORGE_FAIR_EVERY` | 1, 10 |
-| `TASKFORGE_LEASE_MS`, `TASKFORGE_HEARTBEAT_MS`, `TASKFORGE_REAP_MS` | 30000, 10000, 5000 |
-| `TASKFORGE_MAX_RUNTIME_MS` | 900000 |
-| `TASKFORGE_BACKOFF_BASE_MS`, `TASKFORGE_BACKOFF_CAP_MS` | 1000, 300000 |
-| `TASKFORGE_SHUTDOWN_MS` | 25000 |
-| `TASKFORGE_LOG_LEVEL` | `info` |
+[CONFIGURATION.md](CONFIGURATION.md) lists them all. Two rules are checked: the heartbeat must be at most a third of the lease, and the backoff cap must not be below its base.
 
-The heartbeat must be at most a third of the lease. A worker process serves one queue; run more processes for more queues.
+A worker process serves one queue; run more processes for more queues.
 
 ## 10. Security
 
-The API requires `Content-Type: application/json`, which stops other web pages from posting jobs through a user's browser. Payload depth is limited to 64 levels because copying or writing JSON recurses. The API has no authentication, so it and PostgreSQL bind to `127.0.0.1` by default. SQL always uses parameters. Bodies are limited to 256 KiB. Payloads are stored unencrypted, so they should carry references rather than secrets.
+The API requires `Content-Type: application/json`, which stops other web pages from posting jobs through a user's browser. Payload depth is limited to 64 levels because copying or writing JSON recurses. The API has no authentication, so it and PostgreSQL bind to `127.0.0.1` by default. SQL always uses parameters. Bodies are limited to 256 KiB. Payloads are stored unencrypted, so they should carry references rather than secrets. PostgreSQL's errors about a malformed connection string can quote the password, so they are replaced. [LIMITATIONS.md](LIMITATIONS.md#security) lists what is not protected.
 
 ## 11. Code layout
 
 ```text
-include/taskforge/  job.h  job_json.h  client.h  handler_registry.h  worker.h  config.h
-src/                job.cpp  job_json.cpp  enqueue.cpp  job_repository.cpp  job_service.cpp
-                    handler_registry.cpp  worker_pool.cpp
-                    heartbeat.cpp  reaper.cpp  backoff.cpp  http_api.cpp  metrics.cpp
-                    config.cpp  connection_pool.cpp  migrate.cpp  main.cpp
-migrations/         001_create_jobs.sql  002_indexes.sql
-examples/           email_notification/
+include/taskforge/  what an application uses: client.h to enqueue, worker.h or
+                    worker_process.h to run jobs, and the types they need
+src/                job_repository.cpp   all SQL about jobs
+                    enqueue.cpp          duplicate handling on top of it
+                    worker_pool.cpp      claim, run, save, shut down
+                    heartbeat.cpp        lease renewal
+                    maintenance.cpp      reaper and queue measurements
+                    listener.cpp         LISTEN
+                    job_service.cpp      transactions for the API
+                    http_api.cpp         REST API
+migrations/         SQL files, compiled into the program
+examples/           orders_app/ and email_notification/
+tests/              one file for each subject; chaos/ for the fault scripts
+bench/              measurements and their raw results
 ```
 
 `taskforge migrate` applies migrations in order, each in its own transaction together with its `schema_migrations` record. An advisory lock stops two runs from overlapping. The SQL is compiled into the binary. A stored checksum detects applied migrations that were edited later, and a database newer than the program is refused.
@@ -589,4 +583,4 @@ examples/           email_notification/
 
 ## 12. Limitations
 
-No exactly-once delivery, strict ordering, multi-database sharding, job dependencies, cron schedules or authentication. There are no per-queue limits across processes; a queue served by one worker process is limited by its number of threads.
+See [LIMITATIONS.md](LIMITATIONS.md).

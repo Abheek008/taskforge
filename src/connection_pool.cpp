@@ -32,8 +32,8 @@ ConnectionPool::Borrowed ConnectionPool::acquire() {
 
     // Connecting is slow, so do it without holding the lock.
     try {
-        auto connection = std::make_unique<pqxx::connection>(
-            connect(options_.database_url, options_.statement_timeout));
+        auto connection =
+            std::make_unique<pqxx::connection>(connect(options_.database_url, options_.statement_timeout));
         return Borrowed(*this, std::move(connection), false);
     } catch (...) {
         give_back(nullptr);

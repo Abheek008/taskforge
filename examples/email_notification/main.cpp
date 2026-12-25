@@ -40,8 +40,8 @@ std::vector<std::int64_t> enqueue_emails(pqxx::connection& connection, const std
     std::vector<std::int64_t> ids;
     pqxx::work tx(connection);
     for (const auto& payload : payloads) {
-        ids.push_back(taskforge::enqueue(
-            tx, {.queue = queue, .type = "email_notification", .payload = payload}).id);
+        ids.push_back(
+            taskforge::enqueue(tx, {.queue = queue, .type = "email_notification", .payload = payload}).id);
     }
     tx.commit();
     return ids;

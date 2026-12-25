@@ -4,9 +4,11 @@
 #include <future>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <thread>
 
 #include "support/test_database.h"
+#include "taskforge/connection.h"
 #include "taskforge/connection_pool.h"
 
 namespace {
@@ -16,9 +18,7 @@ using taskforge::ConnectionPool;
 
 class ConnectionPoolTest : public taskforge::testing::EmptyDatabaseTest {
 protected:
-    static int backend(ConnectionPool& pool) {
-        return pool.acquire()->backendpid();
-    }
+    static int backend(ConnectionPool& pool) { return pool.acquire()->backendpid(); }
 };
 
 TEST_F(ConnectionPoolTest, ReusesReturnedConnection) {
@@ -64,10 +64,24 @@ TEST_F(ConnectionPoolTest, DiscardIdleOpensNewConnections) {
 }
 
 TEST(ConnectionPoolFailureTest, FailedConnectionDoesNotUseUpASlot) {
-    ConnectionPool pool({.database_url = "host=127.0.0.1 port=1 connect_timeout=2",
-                         .size = 1, .acquire_timeout = 50ms});
+    ConnectionPool pool(
+        {.database_url = "host=127.0.0.1 port=1 connect_timeout=2", .size = 1, .acquire_timeout = 50ms});
     EXPECT_THROW(pool.acquire(), pqxx::broken_connection);
     EXPECT_THROW(pool.acquire(), pqxx::broken_connection) << "not PoolTimeout";
+}
+
+// PostgreSQL's own message for these quotes the part it did not understand.
+TEST(ConnectionTest, BadConnectionStringDoesNotRevealPassword) {
+    for (const std::string bad :
+         {"postgresql://user:hunter2%zz@127.0.0.1/db", "hunter2",
+          "host=127.0.0.1 password=has space hunter2 dbname=x", "host=127.0.0.1 password='hunter2"}) {
+        try {
+            taskforge::open_connection(bad);
+            ADD_FAILURE() << "accepted a malformed connection string";
+        } catch (const pqxx::broken_connection& error) {
+            EXPECT_EQ(std::string(error.what()).find("hunter2"), std::string::npos) << error.what();
+        }
+    }
 }
 
 TEST(ConnectionPoolFailureTest, RejectsZeroSize) {

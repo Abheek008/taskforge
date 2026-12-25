@@ -6,8 +6,8 @@
 //   ignore_cancel  with sleep_ms: do not stop early
 //   die       "before_effect" or "after_effect": SIGKILL this process there
 
-#include <csignal>
 #include <chrono>
+#include <csignal>
 #include <exception>
 #include <iostream>
 #include <optional>
@@ -33,8 +33,7 @@ taskforge::Result run(const std::string& database_url, taskforge::JobContext& co
     pqxx::connection& connection = *kept;
     {
         pqxx::work tx(connection);
-        tx.exec("INSERT INTO runs (job_id, attempt) VALUES ($1, $2)",
-                pqxx::params{job.id, job.attempts});
+        tx.exec("INSERT INTO runs (job_id, attempt) VALUES ($1, $2)", pqxx::params{job.id, job.attempts});
         tx.commit();
     }
 

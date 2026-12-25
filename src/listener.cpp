@@ -8,6 +8,7 @@
 #include <pqxx/pqxx>
 
 #include "log_event.h"
+#include "taskforge/connection.h"
 #include "taskforge/job_repository.h"
 
 namespace taskforge {
@@ -37,7 +38,7 @@ bool Listener::stop(BackgroundThread::Deadline deadline) {
 void Listener::run() {
     while (!stopping_) {
         try {
-            pqxx::connection connection(database_url_);
+            pqxx::connection connection = open_connection(database_url_);
             connection.listen(notify_channel, [this](const pqxx::notification& notification) {
                 if (notification.payload == queue_) {
                     on_jobs_();

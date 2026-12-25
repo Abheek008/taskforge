@@ -69,8 +69,8 @@ protected:
         if (IsSkipped() || HasFatalFailure()) {
             return;
         }
-        server_ = std::make_unique<TestApi>(taskforge::PoolOptions{
-            .database_url = connection_string(), .statement_timeout = 3s});
+        server_ = std::make_unique<TestApi>(
+            taskforge::PoolOptions{.database_url = connection_string(), .statement_timeout = 3s});
     }
 
     // The server must go before the database it uses.
@@ -104,8 +104,12 @@ private:
 };
 
 TEST_F(HttpApiTest, EnqueuesAndReturnsJob) {
-    const auto created = post({{"queue", "email"}, {"type", "welcome"}, {"payload", {{"user", 7}}},
-                               {"priority", 3}, {"max_attempts", 2}, {"idempotency_key", "k"}});
+    const auto created = post({{"queue", "email"},
+                               {"type", "welcome"},
+                               {"payload", {{"user", 7}}},
+                               {"priority", 3},
+                               {"max_attempts", 2},
+                               {"idempotency_key", "k"}});
     ASSERT_EQ(created.status, 201);
     EXPECT_EQ(created.body["created"], true);
     const auto id = created.body["id"].get<std::int64_t>();
@@ -137,9 +141,8 @@ TEST_F(HttpApiTest, RepeatedKeyReturnsFirstJob) {
 TEST_F(HttpApiTest, ConcurrentRepeatsCreateOneJob) {
     std::vector<std::future<Reply>> replies;
     for (int i = 0; i < 16; ++i) {
-        replies.push_back(std::async(std::launch::async, [&] {
-            return post({{"type", "t"}, {"idempotency_key", "k"}});
-        }));
+        replies.push_back(
+            std::async(std::launch::async, [&] { return post({{"type", "t"}, {"idempotency_key", "k"}}); }));
     }
     int created = 0;
     std::set<std::int64_t> ids;
@@ -202,8 +205,8 @@ TEST_F(HttpApiTest, LimitsBodySize) {
 }
 
 TEST_F(HttpApiTest, UnknownJobsAndRoutesAreNotFound) {
-    for (const std::string path : {"/v1/jobs/999", "/v1/jobs/0", "/v1/jobs/-1", "/v1/jobs/abc",
-                                   "/v1/jobs/1x", "/v1/jobs/99999999999999999999", "/", "/v2/jobs"}) {
+    for (const std::string path : {"/v1/jobs/999", "/v1/jobs/0", "/v1/jobs/-1", "/v1/jobs/abc", "/v1/jobs/1x",
+                                   "/v1/jobs/99999999999999999999", "/", "/v2/jobs"}) {
         const auto reply = get(path);
         EXPECT_EQ(reply.status, 404) << path;
         EXPECT_EQ(reply.code(), "not_found") << path;
@@ -211,8 +214,9 @@ TEST_F(HttpApiTest, UnknownJobsAndRoutesAreNotFound) {
 }
 
 TEST_F(HttpApiTest, ListsNewestFirstInPages) {
-    execute("INSERT INTO jobs (type, queue) SELECT 't', CASE WHEN i % 2 = 0 THEN 'even' ELSE 'odd' END "
-            "FROM generate_series(1, 5) i ORDER BY i");
+    execute(
+        "INSERT INTO jobs (type, queue) SELECT 't', CASE WHEN i % 2 = 0 THEN 'even' ELSE 'odd' END "
+        "FROM generate_series(1, 5) i ORDER BY i");
     const auto ids = [](const Reply& reply) {
         std::vector<int> result;
         for (const auto& job : reply.body["jobs"]) {
@@ -240,10 +244,16 @@ TEST_F(HttpApiTest, ListsNewestFirstInPages) {
 }
 
 TEST_F(HttpApiTest, RejectsBadListRequests) {
-    for (const auto& [query, field] : std::vector<std::pair<std::string, std::string>>{
-             {"limit=0", "limit"}, {"limit=101", "limit"}, {"limit=x", "limit"},
-             {"status=paused", "status"}, {"cursor=-1", "cursor"}, {"queue=", "queue"},
-             {"queue=%00", "queue"}, {"queue=%FF", "queue"}, {"offset=5", "offset"}}) {
+    for (const auto& [query, field] :
+         std::vector<std::pair<std::string, std::string>>{{"limit=0", "limit"},
+                                                          {"limit=101", "limit"},
+                                                          {"limit=x", "limit"},
+                                                          {"status=paused", "status"},
+                                                          {"cursor=-1", "cursor"},
+                                                          {"queue=", "queue"},
+                                                          {"queue=%00", "queue"},
+                                                          {"queue=%FF", "queue"},
+                                                          {"offset=5", "offset"}}) {
         const auto reply = get("/v1/jobs?" + query);
         EXPECT_EQ(reply.status, 400) << query;
         EXPECT_EQ(reply.field(), field) << query;
@@ -251,8 +261,9 @@ TEST_F(HttpApiTest, RejectsBadListRequests) {
 }
 
 TEST_F(HttpApiTest, RetriesDeadJob) {
-    execute("INSERT INTO jobs (type, status, attempts, max_attempts, completed_at, last_error) "
-            "VALUES ('t', 'dead', 3, 3, now(), 'service was down')");
+    execute(
+        "INSERT INTO jobs (type, status, attempts, max_attempts, completed_at, last_error) "
+        "VALUES ('t', 'dead', 3, 3, now(), 'service was down')");
     const auto dead = get("/v1/jobs/1");
     EXPECT_EQ(dead.body["status"], "dead");
     EXPECT_EQ(dead.body["last_error"], "service was down");
@@ -287,8 +298,9 @@ TEST_F(HttpApiTest, ReportsHealthAndReadiness) {
 
 TEST_F(HttpApiTest, RecoversFromStaleConnections) {
     ASSERT_EQ(post({{"type", "t"}}).status, 201);
-    execute("SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
-            "WHERE datname = current_database() AND pid <> pg_backend_pid()");
+    execute(
+        "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
+        "WHERE datname = current_database() AND pid <> pg_backend_pid()");
 
     EXPECT_EQ(post({{"type", "t"}}).status, 201);
     EXPECT_EQ(job_count(), 2);

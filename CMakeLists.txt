@@ -106,6 +106,16 @@ target_link_libraries(taskforge_email_example
         taskforge_warnings
 )
 
+add_executable(taskforge_orders_example
+    examples/orders_app/main.cpp
+)
+
+target_link_libraries(taskforge_orders_example
+    PRIVATE
+        taskforge_core
+        taskforge_warnings
+)
+
 add_executable(taskforge
     src/main.cpp
 )

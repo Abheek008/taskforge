@@ -17,6 +17,8 @@ class Metrics {
 public:
     Metrics();
     ~Metrics();
+    Metrics(const Metrics&) = delete;
+    Metrics& operator=(const Metrics&) = delete;
 
     void enqueued(const std::string& queue, bool created);
 

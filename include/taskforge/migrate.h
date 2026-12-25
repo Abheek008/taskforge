@@ -32,8 +32,7 @@ const std::vector<Migration>& bundled_migrations();
 //
 // Throws MigrationError if a migration fails, if an applied one was edited, or
 // if the database is newer than this program.
-std::vector<Migration> migrate(
-    pqxx::connection& connection,
-    std::span<const Migration> migrations = bundled_migrations());
+std::vector<Migration> migrate(pqxx::connection& connection,
+                               std::span<const Migration> migrations = bundled_migrations());
 
 }  // namespace taskforge

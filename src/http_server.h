@@ -16,6 +16,8 @@ class HttpServer {
 public:
     explicit HttpServer(int threads);
     ~HttpServer();
+    HttpServer(const HttpServer&) = delete;
+    HttpServer& operator=(const HttpServer&) = delete;
 
     int start(const std::string& host, int port);
     void stop();
@@ -30,8 +32,8 @@ private:
 };
 
 void send_json(httplib::Response& response, int status, const nlohmann::json& body);
-void send_error(httplib::Response& response, int status, const std::string& code,
-                const std::string& message, const std::string& field = "");
+void send_error(httplib::Response& response, int status, const std::string& code, const std::string& message,
+                const std::string& field = "");
 void send_not_found(httplib::Response& response);
 
 }  // namespace taskforge

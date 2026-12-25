@@ -36,9 +36,8 @@ bool has_nul(std::string_view text) {
 
 // Length in characters, to match char_length() in the table's constraints.
 std::size_t character_count(std::string_view text) {
-    return static_cast<std::size_t>(std::count_if(text.begin(), text.end(), [](char c) {
-        return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U;
-    }));
+    return static_cast<std::size_t>(std::count_if(
+        text.begin(), text.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0U) != 0x80U; }));
 }
 
 void check_text(const std::string& field, const std::string& text, std::size_t max_length) {
@@ -57,9 +56,8 @@ bool deeper_than(const nlohmann::json& value, int levels) {
     if (!value.is_structured()) {
         return false;
     }
-    return levels == 0 || std::any_of(value.begin(), value.end(), [levels](const auto& child) {
-        return deeper_than(child, levels - 1);
-    });
+    return levels == 0 || std::any_of(value.begin(), value.end(),
+                                      [levels](const auto& child) { return deeper_than(child, levels - 1); });
 }
 
 // JSON allows \u0000 in strings, but PostgreSQL's jsonb does not.
@@ -114,14 +112,11 @@ std::optional<JobStatus> parse_job_status(std::string_view text) {
 
 bool can_transition(JobStatus from, JobStatus to) {
     switch (from) {
-        case JobStatus::Pending:
-            return to == JobStatus::Running;
+        case JobStatus::Pending: return to == JobStatus::Running;
         case JobStatus::Running:
             return to == JobStatus::Pending || to == JobStatus::Done || to == JobStatus::Dead;
-        case JobStatus::Dead:
-            return to == JobStatus::Pending;
-        case JobStatus::Done:
-            return false;
+        case JobStatus::Dead: return to == JobStatus::Pending;
+        case JobStatus::Done: return false;
     }
     return false;
 }

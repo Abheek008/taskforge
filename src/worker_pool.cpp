@@ -48,9 +48,10 @@ std::chrono::milliseconds with_jitter(std::chrono::milliseconds duration) {
 
 }  // namespace
 
-WorkerPool::WorkerPool(WorkerOptions options, HandlerRegistry handlers,
-                       std::shared_ptr<Metrics> metrics)
-    : options_(std::move(options)), handlers_(std::move(handlers)), id_(make_worker_id()),
+WorkerPool::WorkerPool(WorkerOptions options, HandlerRegistry handlers, std::shared_ptr<Metrics> metrics)
+    : options_(std::move(options)),
+      handlers_(std::move(handlers)),
+      id_(make_worker_id()),
       metrics_(std::move(metrics)),
       heartbeats_({.database_url = options_.database_url,
                    .worker_id = id_,
@@ -256,8 +257,7 @@ bool WorkerPool::run_next(pqxx::connection& connection) {
         return true;
     }
     if (job.attempts == 1 && job.started_at) {
-        const std::chrono::duration<double> waited =
-            *job.started_at - std::max(job.run_at, job.created_at);
+        const std::chrono::duration<double> waited = *job.started_at - std::max(job.run_at, job.created_at);
         metrics_->waited(job.queue, waited.count());
     }
     metrics_->started();
@@ -295,17 +295,15 @@ void WorkerPool::record(pqxx::connection& connection, const Job& job, const Resu
                         Cancellation& cancellation) {
     const auto retry_delay = random_backoff(options_.backoff, job.attempts, thread_random());
     const auto reason = cancellation.reason();
-    const bool give_back =
-        std::holds_alternative<Cancelled>(result) && reason == CancelReason::Shutdown;
+    const bool give_back = std::holds_alternative<Cancelled>(result) && reason == CancelReason::Shutdown;
     std::optional<Failure> failure;
     if (const auto* retry = std::get_if<Retry>(&result)) {
         failure = Failure{.error = retry->error, .retry_delay = retry_delay};
     } else if (const auto* permanent = std::get_if<Permanent>(&result)) {
         failure = Failure{.error = permanent->error, .permanent = true};
     } else if (std::holds_alternative<Cancelled>(result) && !give_back) {
-        failure = Failure{.error = reason == CancelReason::TooSlow
-                                       ? "exceeded the maximum runtime"
-                                       : "stopped before finishing",
+        failure = Failure{.error = reason == CancelReason::TooSlow ? "exceeded the maximum runtime"
+                                                                   : "stopped before finishing",
                           .retry_delay = retry_delay};
     }
 
@@ -334,9 +332,9 @@ void WorkerPool::record(pqxx::connection& connection, const Job& job, const Resu
             if (connection.is_open()) {
                 throw;  // The database refused it; trying again cannot help.
             }
-            log_event(spdlog::level::err, "result_not_saved_yet",
-                      {{"worker_id", id_}, {"job_id", job.id}, {"attempt", job.attempts},
-                       {"error", error.what()}});
+            log_event(
+                spdlog::level::err, "result_not_saved_yet",
+                {{"worker_id", id_}, {"job_id", job.id}, {"attempt", job.attempts}, {"error", error.what()}});
             first_try = false;
             if (Cancellation::Clock::now() >= cancellation.lease_ends()) {
                 break;
@@ -350,8 +348,10 @@ void WorkerPool::record(pqxx::connection& connection, const Job& job, const Resu
 
 void WorkerPool::report(const Job& job, const std::optional<Failure>& failure, bool give_back,
                         std::optional<JobStatus> status) {
-    nlohmann::ordered_json fields{{"worker_id", id_},   {"job_id", job.id},
-                                  {"queue", job.queue}, {"type", job.type},
+    nlohmann::ordered_json fields{{"worker_id", id_},
+                                  {"job_id", job.id},
+                                  {"queue", job.queue},
+                                  {"type", job.type},
                                   {"attempt", job.attempts}};
     if (!status) {
         metrics_->result_discarded(job.queue);
@@ -377,8 +377,7 @@ std::string WorkerPool::metric_type(const Job& job) const {
 
 // Returns the job's new status, or nothing if the claim is no longer current.
 std::optional<JobStatus> WorkerPool::try_record(pqxx::connection& connection, const Job& job,
-                                                const std::optional<Failure>& failure,
-                                                bool give_back) {
+                                                const std::optional<Failure>& failure, bool give_back) {
     pqxx::nontransaction tx(connection);  // one statement, as in claim_one()
     JobRepository repository(tx);
     std::optional<JobStatus> status;

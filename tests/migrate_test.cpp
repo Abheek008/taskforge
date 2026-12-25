@@ -20,8 +20,7 @@ class MigrateTest : public taskforge::testing::EmptyDatabaseTest {
 protected:
     static bool table_exists(pqxx::connection& connection, const std::string& name) {
         pqxx::work tx(connection);
-        return tx.exec("SELECT to_regclass($1) IS NOT NULL", pqxx::params{name})
-            .one_field().as<bool>();
+        return tx.exec("SELECT to_regclass($1) IS NOT NULL", pqxx::params{name}).one_field().as<bool>();
     }
 
     static int recorded(pqxx::connection& connection) {

@@ -92,10 +92,10 @@ TEST(JobJsonTest, ParsesOnlyRealUtcTimes) {
     EXPECT_EQ(taskforge::parse_timestamp("2028-02-29T23:59:58Z"), expected);
     EXPECT_EQ(taskforge::parse_timestamp("2028-02-29T23:59:58.25Z"), expected + 250ms);
     EXPECT_EQ(taskforge::parse_timestamp("2028-02-29T23:59:58.000001Z"), expected + 1us);
-    for (const std::string bad : {"", "2028-02-29", "2027-02-29T00:00:00Z", "2028-13-01T00:00:00Z",
-                                  "2028-01-01T24:00:00Z", "2028-01-01T00:60:00Z", "2028-01-01T00:00:00",
-                                  "2028-01-01T00:00:00+05:30", "2028-01-01T00:00:00.1234567Z",
-                                  " 2028-01-01T00:00:00Z", "2028-01-01 00:00:00Z"}) {
+    for (const std::string bad :
+         {"", "2028-02-29", "2027-02-29T00:00:00Z", "2028-13-01T00:00:00Z", "2028-01-01T24:00:00Z",
+          "2028-01-01T00:60:00Z", "2028-01-01T00:00:00", "2028-01-01T00:00:00+05:30",
+          "2028-01-01T00:00:00.1234567Z", " 2028-01-01T00:00:00Z", "2028-01-01 00:00:00Z"}) {
         EXPECT_FALSE(taskforge::parse_timestamp(bad)) << bad;
     }
     EXPECT_EQ(rejected_field({{"type", "t"}, {"run_at", "tomorrow"}}), "run_at");

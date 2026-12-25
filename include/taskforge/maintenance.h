@@ -30,6 +30,8 @@ public:
     explicit Maintenance(MaintenanceOptions options,
                          std::shared_ptr<Metrics> metrics = std::make_shared<Metrics>());
     ~Maintenance();  // calls stop()
+    Maintenance(const Maintenance&) = delete;
+    Maintenance& operator=(const Maintenance&) = delete;
 
     void start();
     // Returns false if the thread is still busy at the deadline, for example

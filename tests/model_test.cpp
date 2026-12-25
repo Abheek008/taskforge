@@ -102,7 +102,8 @@ void ModelTest::run(unsigned seed, int steps) {
                 ASSERT_EQ(result.created, known == keys.end());
                 if (result.created) {
                     ASSERT_FALSE(model.contains(result.id));
-                    model[result.id] = {.priority = job.priority, .max_attempts = job.max_attempts, .due = !later};
+                    model[result.id] = {
+                        .priority = job.priority, .max_attempts = job.max_attempts, .due = !later};
                     if (job.idempotency_key) {
                         keys[*job.idempotency_key] = result.id;
                     }
@@ -115,8 +116,8 @@ void ModelTest::run(unsigned seed, int steps) {
             case 4:
             case 5: {
                 operation = "claim";
-                taskforge::ClaimRequest request{.worker_id = "w" + std::to_string(pick(3)),
-                                                .limit = 1 + pick(4), .lease = 1h};
+                taskforge::ClaimRequest request{
+                    .worker_id = "w" + std::to_string(pick(3)), .limit = 1 + pick(4), .lease = 1h};
                 if (pick(4) == 0) {
                     request.order = ClaimOrder::LongestDue;
                     request.limit = 1;
@@ -165,7 +166,8 @@ void ModelTest::run(unsigned seed, int steps) {
                         ASSERT_EQ(status.has_value(), current);
                         if (current) {
                             job.leave_running(permanent || job.attempts >= job.max_attempts
-                                                  ? JobStatus::Dead : JobStatus::Pending);
+                                                  ? JobStatus::Dead
+                                                  : JobStatus::Pending);
                             ASSERT_EQ(*status, job.status);
                         }
                         break;
@@ -207,7 +209,8 @@ void ModelTest::run(unsigned seed, int steps) {
                 for (const auto& taken : reaped) {
                     auto& job = model.at(taken.id);
                     ASSERT_TRUE(job.status == JobStatus::Running && !job.lease_valid);
-                    job.leave_running(job.attempts >= job.max_attempts ? JobStatus::Dead : JobStatus::Pending);
+                    job.leave_running(job.attempts >= job.max_attempts ? JobStatus::Dead
+                                                                       : JobStatus::Pending);
                     ASSERT_EQ(taken.status, job.status);
                 }
                 break;
@@ -228,8 +231,10 @@ void ModelTest::run(unsigned seed, int steps) {
                     }
                 } else {
                     operation = "delay passes";
-                    tx.exec("UPDATE jobs SET run_at = now() WHERE id = $1 AND status = 'pending' "
-                            "AND run_at > now()", pqxx::params{id});
+                    tx.exec(
+                        "UPDATE jobs SET run_at = now() WHERE id = $1 AND status = 'pending' "
+                        "AND run_at > now()",
+                        pqxx::params{id});
                     job.due = true;
                 }
             }
@@ -255,9 +260,9 @@ void ModelTest::run(unsigned seed, int steps) {
     }
 
     // A run that never tried an operation would prove nothing about it.
-    for (const std::string expected : {"enqueue", "claim", "complete", "complete (stale)", "fail",
-                                       "fail (stale)", "release", "release (stale)", "renew",
-                                       "renew (stale)", "reap", "retry dead"}) {
+    for (const std::string expected :
+         {"enqueue", "claim", "complete", "complete (stale)", "fail", "fail (stale)", "release",
+          "release (stale)", "renew", "renew (stale)", "reap", "retry dead"}) {
         EXPECT_GT(changes[expected], 0) << expected;
     }
 }

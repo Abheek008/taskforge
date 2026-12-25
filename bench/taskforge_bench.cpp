@@ -19,8 +19,8 @@
 #include <thread>
 #include <vector>
 
-#include <pqxx/pqxx>
 #include <sys/resource.h>
+#include <pqxx/pqxx>
 
 #include "taskforge/client.h"
 #include "taskforge/config.h"
@@ -100,7 +100,8 @@ public:
     double database_cpu() {
         const auto text = pqxx::nontransaction(admin_)
                               .exec("SELECT pg_read_file('/sys/fs/cgroup/cpu.stat')")
-                              .one_field().as<std::string>();
+                              .one_field()
+                              .as<std::string>();
         return std::stod(text.substr(text.find("usage_usec ") + 11)) / 1e6;
     }
     static double own_cpu() {
@@ -162,7 +163,8 @@ void throughput(Bench& bench, Settings& settings) {
     const int backlog = settings.get("backlog", 60'000);
     const int seconds = settings.get("seconds", 4);
     bench.synchronous_commit(settings.get("sync", 1) == 1);
-    bench.run("INSERT INTO jobs (type) SELECT 'bench' FROM generate_series(1, " + std::to_string(backlog) + ")");
+    bench.run("INSERT INTO jobs (type) SELECT 'bench' FROM generate_series(1, " + std::to_string(backlog) +
+              ")");
     bench.run("VACUUM ANALYZE jobs");
 
     std::atomic<std::int64_t> runs{0};
@@ -180,9 +182,10 @@ void throughput(Bench& bench, Settings& settings) {
         throw std::runtime_error("the backlog ran out, so the result would be too low");
     }
     pool.stop();
-    print("throughput", settings.used(), {{"jobs_per_s", window.per_second},
-                                          {"database_cores", window.database_cores},
-                                          {"client_cores", window.client_cores}});
+    print("throughput", settings.used(),
+          {{"jobs_per_s", window.per_second},
+           {"database_cores", window.database_cores},
+           {"client_cores", window.client_cores}});
 }
 
 // Every job of a fixed set, to the last one, with the counts that must hold.
@@ -215,11 +218,15 @@ void drain(Bench& bench, Settings& settings) {
     const auto with = [&](const std::string& condition) {
         return static_cast<double>(bench.number("SELECT count(*) FROM jobs WHERE " + condition));
     };
-    print("drain", settings.used(), {{"submitted", jobs}, {"claims", static_cast<double>(total)},
-                                     {"claimed_twice", duplicates}, {"never_claimed", never},
-                                     {"done", with("status = 'done'")}, {"dead", with("status = 'dead'")},
-                                     {"remaining", with("status IN ('pending', 'running')")},
-                                     {"seconds", elapsed}});
+    print("drain", settings.used(),
+          {{"submitted", jobs},
+           {"claims", static_cast<double>(total)},
+           {"claimed_twice", duplicates},
+           {"never_claimed", never},
+           {"done", with("status = 'done'")},
+           {"dead", with("status = 'dead'")},
+           {"remaining", with("status IN ('pending', 'running')")},
+           {"seconds", elapsed}});
 }
 
 // What claiming several jobs at a time would gain. TaskForge claims one; this
@@ -263,7 +270,8 @@ void round_trip(Bench& bench, Settings& settings) {
         tx.exec("SELECT 1");
         times.push_back(seconds_between(start, Clock::now()) * 1000);
     }
-    print("round_trip", settings.used(), {{"p50_ms", percentile(times, 0.50)}, {"p99_ms", percentile(times, 0.99)}});
+    print("round_trip", settings.used(),
+          {{"p50_ms", percentile(times, 0.50)}, {"p99_ms", percentile(times, 0.99)}});
 }
 
 // Transactions that each add some jobs, as fast as the clients can.
@@ -303,9 +311,11 @@ void enqueue(Bench& bench, Settings& settings) {
     for (const auto& some : times) {
         all.insert(all.end(), some.begin(), some.end());
     }
-    print("enqueue", settings.used(), {{"jobs_per_s", window.per_second},
-                                       {"tx_p50_ms", percentile(all, 0.50)}, {"tx_p99_ms", percentile(all, 0.99)},
-                                       {"database_cores", window.database_cores}});
+    print("enqueue", settings.used(),
+          {{"jobs_per_s", window.per_second},
+           {"tx_p50_ms", percentile(all, 0.50)},
+           {"tx_p99_ms", percentile(all, 0.99)},
+           {"database_cores", window.database_cores}});
 }
 
 // Pushes many jobs through a nearly empty queue and shows, step by step, how the
@@ -341,7 +351,8 @@ void churn(Bench& bench, Settings& settings) {
                     repository.insert(job);
                     const auto before = Clock::now();
                     const auto claimed = repository.claim({.worker_id = std::to_string(i)});
-                    times[static_cast<std::size_t>(i)].push_back(seconds_between(before, Clock::now()) * 1000);
+                    times[static_cast<std::size_t>(i)].push_back(seconds_between(before, Clock::now()) *
+                                                                 1000);
                     for (const auto& one : claimed) {
                         repository.complete(claim_of(one));
                     }
@@ -361,14 +372,16 @@ void churn(Bench& bench, Settings& settings) {
             return static_cast<double>(bench.number("SELECT " + expression)) / 1048576;
         };
         const std::string at = "after_" + std::to_string(step * (jobs / steps)) + "_";
-        print("churn", used, {{at + "jobs_per_s", (jobs / steps) / elapsed},
-                              {at + "claim_p50_ms", percentile(all, 0.50)},
-                              {at + "claim_p99_ms", percentile(all, 0.99)},
-                              {at + "table_mb", megabytes("pg_table_size('jobs')")},
-                              {at + "claim_index_mb", megabytes("pg_relation_size('jobs_claim')")},
-                              {at + "all_indexes_mb", megabytes("pg_indexes_size('jobs')")},
-                              {at + "dead_rows", static_cast<double>(bench.number(
-                                  "SELECT n_dead_tup FROM pg_stat_user_tables WHERE relname = 'jobs'"))}});
+        print(
+            "churn", used,
+            {{at + "jobs_per_s", static_cast<double>(jobs) / steps / elapsed},
+             {at + "claim_p50_ms", percentile(all, 0.50)},
+             {at + "claim_p99_ms", percentile(all, 0.99)},
+             {at + "table_mb", megabytes("pg_table_size('jobs')")},
+             {at + "claim_index_mb", megabytes("pg_relation_size('jobs_claim')")},
+             {at + "all_indexes_mb", megabytes("pg_indexes_size('jobs')")},
+             {at + "dead_rows", static_cast<double>(bench.number(
+                                    "SELECT n_dead_tup FROM pg_stat_user_tables WHERE relname = 'jobs'"))}});
     }
     bench.run("ALTER TABLE jobs RESET (autovacuum_enabled)");
 }
@@ -398,7 +411,9 @@ void plans(Bench& bench, Settings& settings) {
     pqxx::connection connection(bench.url());
     pqxx::nontransaction tx(connection);
     taskforge::JobRepository repository(tx);
-    const auto title = [&](const std::string& name) { tx.exec("DO $$ BEGIN RAISE LOG 'PLAN OF: " + name + "'; END $$"); };
+    const auto title = [&](const std::string& name) {
+        tx.exec("DO $$ BEGIN RAISE LOG 'PLAN OF: " + name + "'; END $$");
+    };
     title("claim by priority");
     const auto claimed = repository.claim({.worker_id = "w"});
     title("claim the longest due");
@@ -445,21 +460,23 @@ void latency(Bench& bench, Settings& settings) {
     std::atomic<int> handled{0};
     const auto begin = Clock::now() + 500ms;
     const auto due = [&](int n) {
-        return begin + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(double(n) / rate));
+        return begin +
+               std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(double(n) / rate));
     };
     auto options = worker_options(bench, workers);
     options.listen = notify;
     options.poll_interval = poll;
-    taskforge::WorkerPool pool(options, handling([&](taskforge::JobContext& context) -> taskforge::Result {
-        const int n = context.job().payload.at("n").get<int>();
-        started[static_cast<std::size_t>(n)] = seconds_between(due(n), Clock::now()) * 1000;
-        if (handler_time > 0ms) {
-            context.sleep_for(handler_time);
-        }
-        finished[static_cast<std::size_t>(n)] = seconds_between(due(n), Clock::now()) * 1000;
-        ++handled;
-        return taskforge::Success{};
-    }));
+    taskforge::WorkerPool pool(
+        options, handling([&](taskforge::JobContext& context) -> taskforge::Result {
+            const int n = context.job().payload.at("n").get<int>();
+            started[static_cast<std::size_t>(n)] = seconds_between(due(n), Clock::now()) * 1000;
+            if (handler_time > 0ms) {
+                context.sleep_for(handler_time);
+            }
+            finished[static_cast<std::size_t>(n)] = seconds_between(due(n), Clock::now()) * 1000;
+            ++handled;
+            return taskforge::Success{};
+        }));
     pool.start();
 
     // Enough senders that one slow commit does not delay the next job. One
@@ -504,7 +521,8 @@ void latency(Bench& bench, Settings& settings) {
                 }
                 late[static_cast<std::size_t>(n)] = seconds_between(due(n), Clock::now()) * 1000;
                 pqxx::work tx(connection);
-                taskforge::enqueue(tx, {.type = "bench", .payload = {{"n", n}, {"data", data}}, .notify = notify});
+                taskforge::enqueue(
+                    tx, {.type = "bench", .payload = {{"n", n}, {"data", data}}, .notify = notify});
                 tx.commit();
                 sent[static_cast<std::size_t>(n)] = seconds_between(due(n), Clock::now()) * 1000;
             }
@@ -517,8 +535,9 @@ void latency(Bench& bench, Settings& settings) {
         const auto depth = bench.number("SELECT count(*) FROM jobs WHERE status = 'pending'");
         deepest = std::max(deepest, depth);
         if (show_depth) {
-            print("depth", used, {{"t" + std::to_string(static_cast<int>(seconds_between(begin, Clock::now()))),
-                                   static_cast<double>(depth)}});
+            print("depth", used,
+                  {{"t" + std::to_string(static_cast<int>(seconds_between(begin, Clock::now()))),
+                    static_cast<double>(depth)}});
             std::this_thread::sleep_until(begin + std::chrono::seconds{++second});
         } else {
             std::this_thread::sleep_for(200ms);
@@ -535,7 +554,7 @@ void latency(Bench& bench, Settings& settings) {
 
     const auto measured = [&](const std::vector<double>& all) {
         std::vector<double> kept;
-        for (std::size_t n = static_cast<std::size_t>(rate * warm_up_seconds); n < all.size(); ++n) {
+        for (std::size_t n = static_cast<std::size_t>(rate) * warm_up_seconds; n < all.size(); ++n) {
             if (all[n] >= 0) {
                 kept.push_back(all[n]);
             }
@@ -546,32 +565,35 @@ void latency(Bench& bench, Settings& settings) {
     auto finish_times = measured(finished);
     auto send_times = measured(sent);
     auto late_times = measured(late);
-    print("latency", used, {{"start_p50_ms", percentile(start_times, 0.50)},
-                            {"start_p95_ms", percentile(start_times, 0.95)},
-                            {"start_p99_ms", percentile(start_times, 0.99)},
-                            {"start_max_ms", percentile(start_times, 1.0)},
-                            {"finish_p50_ms", percentile(finish_times, 0.50)},
-                            {"finish_p99_ms", percentile(finish_times, 0.99)},
-                            {"enqueue_p50_ms", percentile(send_times, 0.50)},
-                            {"enqueue_p99_ms", percentile(send_times, 0.99)},
-                            {"generator_late_p50_ms", percentile(late_times, 0.50)},
-                            {"generator_late_p99_ms", percentile(late_times, 0.99)},
-                            {"samples", static_cast<double>(start_times.size())},
-                            {"not_run", static_cast<double>(jobs - handled)},
-                            {"deepest_queue", static_cast<double>(deepest)}});
+    print("latency", used,
+          {{"start_p50_ms", percentile(start_times, 0.50)},
+           {"start_p95_ms", percentile(start_times, 0.95)},
+           {"start_p99_ms", percentile(start_times, 0.99)},
+           {"start_max_ms", percentile(start_times, 1.0)},
+           {"finish_p50_ms", percentile(finish_times, 0.50)},
+           {"finish_p99_ms", percentile(finish_times, 0.99)},
+           {"enqueue_p50_ms", percentile(send_times, 0.50)},
+           {"enqueue_p99_ms", percentile(send_times, 0.99)},
+           {"generator_late_p50_ms", percentile(late_times, 0.50)},
+           {"generator_late_p99_ms", percentile(late_times, 0.99)},
+           {"samples", static_cast<double>(start_times.size())},
+           {"not_run", static_cast<double>(jobs - handled)},
+           {"deepest_queue", static_cast<double>(deepest)}});
 }
 
 }  // namespace
 
 int main(int argc, char* argv[]) {
     const std::map<std::string, std::function<void(Bench&, Settings&)>> experiments{
-        {"throughput", throughput}, {"drain", drain}, {"claim_batch", claim_batch},
-        {"enqueue", enqueue}, {"latency", latency}, {"round_trip", round_trip},
-        {"churn", churn}, {"plans", plans}};
+        {"throughput", throughput}, {"drain", drain},     {"claim_batch", claim_batch},
+        {"enqueue", enqueue},       {"latency", latency}, {"round_trip", round_trip},
+        {"churn", churn},           {"plans", plans}};
     try {
         const auto experiment = experiments.find(argc > 1 ? argv[1] : "");
         if (experiment == experiments.end()) {
-            std::cerr << "Usage: taskforge_bench throughput|drain|claim_batch|enqueue|latency|round_trip|churn|plans [name=value ...]\n";
+            std::cerr
+                << "Usage: taskforge_bench "
+                   "throughput|drain|claim_batch|enqueue|latency|round_trip|churn|plans [name=value ...]\n";
             return 2;
         }
         std::map<std::string, std::string> given;

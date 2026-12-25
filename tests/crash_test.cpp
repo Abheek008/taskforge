@@ -38,13 +38,17 @@ protected:
     // Short times, so that recovery takes about two seconds. A shorter lease
     // could be lost to a stall on a busy machine, which is not what is tested.
     Process start_worker(std::map<std::string, std::string> settings = {}) const {
-        const std::map<std::string, std::string> defaults{
-            {"TASKFORGE_DATABASE_URL", connection_string()}, {"TASKFORGE_WORKERS", "2"},
-            {"TASKFORGE_POLL_MS", "20"}, {"TASKFORGE_LEASE_MS", "2000"},
-            {"TASKFORGE_HEARTBEAT_MS", "200"}, {"TASKFORGE_REAP_MS", "100"},
-            {"TASKFORGE_BACKOFF_BASE_MS", "1"}, {"TASKFORGE_BACKOFF_CAP_MS", "20"},
-            {"TASKFORGE_SHUTDOWN_MS", "10000"}, {"TASKFORGE_METRICS_PORT", "0"},
-            {"TASKFORGE_LOG_LEVEL", "error"}};
+        const std::map<std::string, std::string> defaults{{"TASKFORGE_DATABASE_URL", connection_string()},
+                                                          {"TASKFORGE_WORKERS", "2"},
+                                                          {"TASKFORGE_POLL_MS", "20"},
+                                                          {"TASKFORGE_LEASE_MS", "2000"},
+                                                          {"TASKFORGE_HEARTBEAT_MS", "200"},
+                                                          {"TASKFORGE_REAP_MS", "100"},
+                                                          {"TASKFORGE_BACKOFF_BASE_MS", "1"},
+                                                          {"TASKFORGE_BACKOFF_CAP_MS", "20"},
+                                                          {"TASKFORGE_SHUTDOWN_MS", "10000"},
+                                                          {"TASKFORGE_METRICS_PORT", "0"},
+                                                          {"TASKFORGE_LOG_LEVEL", "error"}};
         settings.insert(defaults.begin(), defaults.end());
         return Process(TEST_WORKER_PATH, settings);
     }
@@ -132,8 +136,9 @@ TEST_F(CrashTest, SigtermGivesBackLongJob) {
     EXPECT_EQ(number("SELECT count(*) FROM jobs WHERE status = 'pending' AND max_attempts = 2"), 1);
     // PostgreSQL needs a moment to notice that a session has ended.
     EXPECT_TRUE(eventually([&] {
-        return number("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                      "AND pid <> pg_backend_pid()") == 0;
+        return number(
+                   "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                   "AND pid <> pg_backend_pid()") == 0;
     })) << "connections were left open";
 }
 
@@ -156,9 +161,10 @@ TEST_F(CrashTest, SigtermLeavesOnTimeAndStubbornJobIsRecovered) {
 TEST_F(CrashTest, NoJobIsLostUnderRandomKillsAndOutages) {
     constexpr int jobs = 1500;
     constexpr int processes = 3;
-    execute("INSERT INTO jobs (type, max_attempts, payload) SELECT 'test', 50, "
-            "jsonb_build_object('sleep_ms', i % 20) FROM generate_series(1, " +
-            std::to_string(jobs) + ") i");
+    execute(
+        "INSERT INTO jobs (type, max_attempts, payload) SELECT 'test', 50, "
+        "jsonb_build_object('sleep_ms', i % 20) FROM generate_series(1, " +
+        std::to_string(jobs) + ") i");
     std::vector<Process> workers;
     for (int i = 0; i < processes; ++i) {
         workers.push_back(start_worker({{"TASKFORGE_WORKERS", "4"}}));
@@ -191,10 +197,12 @@ TEST_F(CrashTest, NoJobIsLostUnderRandomKillsAndOutages) {
         restart_ended_workers();
     }
 
-    EXPECT_TRUE(eventually([&] {
-        restart_ended_workers();
-        return number("SELECT count(*) FROM jobs WHERE status IN ('pending', 'running')") == 0;
-    }, 60s));
+    EXPECT_TRUE(eventually(
+        [&] {
+            restart_ended_workers();
+            return number("SELECT count(*) FROM jobs WHERE status IN ('pending', 'running')") == 0;
+        },
+        60s));
     EXPECT_EQ(number("SELECT count(*) FROM jobs WHERE status = 'done'"), jobs);
     EXPECT_EQ(number("SELECT count(*) FROM protected_effects"), jobs);
     RecordProperty("repeated_runs", number("SELECT count(*) FROM runs") - jobs);

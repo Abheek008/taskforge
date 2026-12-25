@@ -14,8 +14,7 @@ namespace {
 using taskforge::JobStatus;
 using taskforge::NewJob;
 
-constexpr std::array all_statuses{
-    JobStatus::Pending, JobStatus::Running, JobStatus::Done, JobStatus::Dead};
+constexpr std::array all_statuses{JobStatus::Pending, JobStatus::Running, JobStatus::Done, JobStatus::Dead};
 
 TEST(JobStatusTest, TextRoundTrips) {
     for (const auto status : all_statuses) {
@@ -27,10 +26,8 @@ TEST(JobStatusTest, TextRoundTrips) {
 
 TEST(JobStatusTest, AllowsOnlyDesignedTransitions) {
     const std::set<std::pair<JobStatus, JobStatus>> allowed{
-        {JobStatus::Pending, JobStatus::Running},
-        {JobStatus::Running, JobStatus::Pending},
-        {JobStatus::Running, JobStatus::Done},
-        {JobStatus::Running, JobStatus::Dead},
+        {JobStatus::Pending, JobStatus::Running}, {JobStatus::Running, JobStatus::Pending},
+        {JobStatus::Running, JobStatus::Done},    {JobStatus::Running, JobStatus::Dead},
         {JobStatus::Dead, JobStatus::Pending},
     };
     for (const auto from : all_statuses) {
@@ -57,13 +54,14 @@ std::string rejected_field(const std::function<void(NewJob&)>& change) {
 TEST(NewJobTest, AcceptsDefaultsAndLimits) {
     EXPECT_EQ(rejected_field([](NewJob&) {}), "");
     EXPECT_EQ(rejected_field([](NewJob& job) {
-        job.queue = std::string(128, 'q');
-        job.type = std::string(128, 't');
-        job.idempotency_key = std::string(255, 'k');
-        job.priority = -1000;
-        job.max_attempts = 100;
-        job.delay = std::chrono::days{366};
-    }), "");
+                  job.queue = std::string(128, 'q');
+                  job.type = std::string(128, 't');
+                  job.idempotency_key = std::string(255, 'k');
+                  job.priority = -1000;
+                  job.max_attempts = 100;
+                  job.delay = std::chrono::days{366};
+              }),
+              "");
 }
 
 TEST(NewJobTest, CountsCharactersNotBytes) {
@@ -115,9 +113,8 @@ TEST(NewJobTest, RejectsNumbersOutsideLimits) {
     EXPECT_EQ(rejected_field([](NewJob& job) { job.max_attempts = 0; }), "max_attempts");
     EXPECT_EQ(rejected_field([](NewJob& job) { job.max_attempts = 101; }), "max_attempts");
     EXPECT_EQ(rejected_field([](NewJob& job) { job.delay = milliseconds{-1}; }), "delay_ms");
-    EXPECT_EQ(rejected_field([](NewJob& job) {
-        job.delay = std::chrono::days{366} + milliseconds{1};
-    }), "delay_ms");
+    EXPECT_EQ(rejected_field([](NewJob& job) { job.delay = std::chrono::days{366} + milliseconds{1}; }),
+              "delay_ms");
 }
 
 TEST(NewJobTest, ChecksRunTime) {
@@ -126,9 +123,10 @@ TEST(NewJobTest, ChecksRunTime) {
     EXPECT_EQ(rejected_field([&](NewJob& job) { job.run_at = now - std::chrono::days{9999}; }), "");
     EXPECT_EQ(rejected_field([&](NewJob& job) { job.run_at = now + std::chrono::days{367}; }), "run_at");
     EXPECT_EQ(rejected_field([&](NewJob& job) {
-        job.run_at = now;
-        job.delay = std::chrono::milliseconds{1};
-    }), "run_at");
+                  job.run_at = now;
+                  job.delay = std::chrono::milliseconds{1};
+              }),
+              "run_at");
 }
 
 }  // namespace

@@ -37,10 +37,9 @@ bool HeartbeatManager::stop(BackgroundThread::Deadline deadline) {
     return thread_.join_by(deadline);
 }
 
-HeartbeatManager::Hold HeartbeatManager::hold(const Job& job,
-                                              Cancellation::Clock::time_point claimed_at) {
-    auto cancellation = std::make_shared<Cancellation>(claimed_at + options_.lease,
-                                                       claimed_at + options_.max_runtime);
+HeartbeatManager::Hold HeartbeatManager::hold(const Job& job, Cancellation::Clock::time_point claimed_at) {
+    auto cancellation =
+        std::make_shared<Cancellation>(claimed_at + options_.lease, claimed_at + options_.max_runtime);
     const std::lock_guard lock(mutex_);
     if (cancel_new_ != CancelReason::None) {
         cancellation->cancel(cancel_new_);

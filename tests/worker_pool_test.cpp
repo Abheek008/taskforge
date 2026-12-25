@@ -36,8 +36,10 @@ HandlerRegistry with_handler(Handler handler) {
 class WorkerPoolTest : public taskforge::testing::DatabaseTest {
 protected:
     WorkerOptions options(int workers) const {
-        return {.database_url = connection_string(), .workers = workers,
-                .poll_interval = 20ms, .backoff = {.base = 0ms}};
+        return {.database_url = connection_string(),
+                .workers = workers,
+                .poll_interval = 20ms,
+                .backoff = {.base = 0ms}};
     }
 
     std::int64_t add_job(const std::string& type = "test", int max_attempts = 5) const {
@@ -71,22 +73,21 @@ TEST_F(WorkerPoolTest, RunsEveryJobOnce) {
     {
         pqxx::work tx(connection);
         tx.exec("CREATE TABLE runs (job_id BIGINT)");
-        tx.exec("INSERT INTO jobs (type) SELECT 'test' FROM generate_series(1, " +
-                std::to_string(jobs) + ")");
+        tx.exec("INSERT INTO jobs (type) SELECT 'test' FROM generate_series(1, " + std::to_string(jobs) +
+                ")");
         tx.commit();
     }
     std::atomic<int> runs{0};
     std::atomic<std::int64_t> id_sum{0};
     WorkerPool pool(options(4), with_handler([&](JobContext& context) -> Result {
-        ++runs;
-        id_sum += context.job().id;
-        return taskforge::Success{};
-    }));
+                        ++runs;
+                        id_sum += context.job().id;
+                        return taskforge::Success{};
+                    }));
     pool.start();
 
-    EXPECT_TRUE(eventually([&] {
-        return query("SELECT count(*) FROM jobs WHERE status = 'done' AND attempts = 1") == jobs;
-    }));
+    EXPECT_TRUE(eventually(
+        [&] { return query("SELECT count(*) FROM jobs WHERE status = 'done' AND attempts = 1") == jobs; }));
     pool.stop();
     EXPECT_EQ(runs, jobs);
     EXPECT_EQ(id_sum, std::int64_t{jobs} * (jobs + 1) / 2);
@@ -101,10 +102,10 @@ TEST_F(WorkerPoolTest, RunsJobsAtTheSameTime) {
     std::atomic<int> running{0};
     std::atomic<int> met{0};
     WorkerPool pool(options(workers), with_handler([&](JobContext&) -> Result {
-        ++running;
-        met += eventually([&] { return running == workers; }) ? 1 : 0;
-        return taskforge::Success{};
-    }));
+                        ++running;
+                        met += eventually([&] { return running == workers; }) ? 1 : 0;
+                        return taskforge::Success{};
+                    }));
     pool.start();
 
     EXPECT_TRUE(eventually([&] { return met == workers; }));
@@ -114,27 +115,28 @@ TEST_F(WorkerPoolTest, RunsJobsAtTheSameTime) {
 TEST_F(WorkerPoolTest, LowPriorityIsNotStarvedUnderSustainedLoad) {
     const auto low_priority_done = [this](int fair_every) {
         auto connection = connect();
-        pqxx::nontransaction(connection).exec(
-            "TRUNCATE jobs; "
-            "INSERT INTO jobs (type, priority, run_at) SELECT 'test', 0, now() - interval '1 hour' "
-            "FROM generate_series(1, 5); "
-            "INSERT INTO jobs (type, priority) SELECT 'test', 1 FROM generate_series(1, 20)");
+        pqxx::nontransaction(connection)
+            .exec(
+                "TRUNCATE jobs; "
+                "INSERT INTO jobs (type, priority, run_at) SELECT 'test', 0, now() - interval '1 hour' "
+                "FROM generate_series(1, 5); "
+                "INSERT INTO jobs (type, priority) SELECT 'test', 1 FROM generate_series(1, 20)");
         std::atomic<int> high{0};
         std::atomic<int> low{0};
         auto fair = options(2);
         fair.fair_every = fair_every;
         WorkerPool pool(fair, with_handler([&](JobContext& context) -> Result {
-            if (context.job().priority == 0) {
-                ++low;
-                return taskforge::Success{};
-            }
-            ++high;
-            auto own = connect();
-            pqxx::work tx(own);
-            taskforge::enqueue(tx, {.type = "test", .priority = 1});
-            tx.commit();
-            return taskforge::Success{};
-        }));
+                            if (context.job().priority == 0) {
+                                ++low;
+                                return taskforge::Success{};
+                            }
+                            ++high;
+                            auto own = connect();
+                            pqxx::work tx(own);
+                            taskforge::enqueue(tx, {.type = "test", .priority = 1});
+                            tx.commit();
+                            return taskforge::Success{};
+                        }));
         pool.start();
         EXPECT_TRUE(eventually([&] { return high >= 100; }));
         pool.stop();
@@ -148,11 +150,11 @@ TEST_F(WorkerPoolTest, LowPriorityIsNotStarvedUnderSustainedLoad) {
 TEST_F(WorkerPoolTest, RetriesUntilSuccess) {
     const auto id = add_job();
     WorkerPool pool(options(1), with_handler([](JobContext& context) -> Result {
-        if (context.job().attempts < 3) {
-            return taskforge::Retry{"not yet"};
-        }
-        return taskforge::Success{};
-    }));
+                        if (context.job().attempts < 3) {
+                            return taskforge::Retry{"not yet"};
+                        }
+                        return taskforge::Success{};
+                    }));
     pool.start();
 
     EXPECT_TRUE(reaches(id, JobStatus::Done));
@@ -163,9 +165,9 @@ TEST_F(WorkerPoolTest, JobDiesWhenAttemptsRunOut) {
     const auto id = add_job("test", 3);
     std::atomic<int> runs{0};
     WorkerPool pool(options(2), with_handler([&](JobContext&) -> Result {
-        ++runs;
-        return taskforge::Retry{"always fails"};
-    }));
+                        ++runs;
+                        return taskforge::Retry{"always fails"};
+                    }));
     pool.start();
 
     EXPECT_TRUE(reaches(id, JobStatus::Dead));
@@ -180,9 +182,9 @@ TEST_F(WorkerPoolTest, RetryWaitsForBackoff) {
     slow.backoff = {.base = 1h, .cap = 1h};
     std::atomic<int> runs{0};
     WorkerPool pool(slow, with_handler([&](JobContext&) -> Result {
-        ++runs;
-        return taskforge::Retry{"service is down"};
-    }));
+                        ++runs;
+                        return taskforge::Retry{"service is down"};
+                    }));
     pool.start();
 
     EXPECT_TRUE(eventually([&] { return find(id).last_error.has_value(); }));
@@ -196,9 +198,8 @@ TEST_F(WorkerPoolTest, RetryWaitsForBackoff) {
 
 TEST_F(WorkerPoolTest, PermanentFailureIsNotRetried) {
     const auto id = add_job();
-    WorkerPool pool(options(1), with_handler([](JobContext&) -> Result {
-        return taskforge::Permanent{"bad payload"};
-    }));
+    WorkerPool pool(options(1),
+                    with_handler([](JobContext&) -> Result { return taskforge::Permanent{"bad payload"}; }));
     pool.start();
 
     EXPECT_TRUE(reaches(id, JobStatus::Dead));
@@ -208,12 +209,12 @@ TEST_F(WorkerPoolTest, PermanentFailureIsNotRetried) {
 TEST_F(WorkerPoolTest, SurvivesExceptions) {
     const auto id = add_job();
     WorkerPool pool(options(1), with_handler([](JobContext& context) -> Result {
-        switch (context.job().attempts) {
-            case 1: throw std::runtime_error("boom");
-            case 2: throw 42;  // NOLINT: deliberately not a std::exception
-            default: return taskforge::Success{};
-        }
-    }));
+                        switch (context.job().attempts) {
+                            case 1: throw std::runtime_error("boom");
+                            case 2: throw 42;  // NOLINT: deliberately not a std::exception
+                            default: return taskforge::Success{};
+                        }
+                    }));
     pool.start();
 
     EXPECT_TRUE(reaches(id, JobStatus::Done));
@@ -232,9 +233,7 @@ TEST_F(WorkerPoolTest, UnknownTypeIsRetriedThenDead) {
 }
 
 TEST_F(WorkerPoolTest, FindsJobsAddedWhileIdle) {
-    WorkerPool pool(options(2), with_handler([](JobContext&) -> Result {
-        return taskforge::Success{};
-    }));
+    WorkerPool pool(options(2), with_handler([](JobContext&) -> Result { return taskforge::Success{}; }));
     pool.start();
     std::this_thread::sleep_for(100ms);  // several empty polls
 
@@ -247,15 +246,17 @@ TEST_F(WorkerPoolTest, HoldsNoTransactionWhileHandlerRuns) {
     auto named = options(1);
     named.database_url += " application_name=worker_under_test";
     std::atomic<bool> none_open{false};
-    WorkerPool pool(named, with_handler([&](JobContext&) -> Result {
-        // The reaper may have a transaction open for a moment, so look again.
-        none_open = eventually([&] {
-            return query("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                         "AND state LIKE 'idle in transaction%' "
-                         "AND application_name = 'worker_under_test'") == 0;
-        });
-        return taskforge::Success{};
-    }));
+    WorkerPool pool(
+        named, with_handler([&](JobContext&) -> Result {
+            // The reaper may have a transaction open for a moment, so look again.
+            none_open = eventually([&] {
+                return query(
+                           "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+                           "AND state LIKE 'idle in transaction%' "
+                           "AND application_name = 'worker_under_test'") == 0;
+            });
+            return taskforge::Success{};
+        }));
     pool.start();
 
     EXPECT_TRUE(reaches(id, JobStatus::Done));
@@ -267,10 +268,10 @@ TEST_F(WorkerPoolTest, StopWaitsForRunningJobAndClaimsNoMore) {
     const auto second = add_job();
     std::promise<void> started;
     WorkerPool pool(options(1), with_handler([&](JobContext&) -> Result {
-        started.set_value();
-        std::this_thread::sleep_for(300ms);
-        return taskforge::Success{};
-    }));
+                        started.set_value();
+                        std::this_thread::sleep_for(300ms);
+                        return taskforge::Success{};
+                    }));
     pool.start();
     started.get_future().wait();
 
@@ -284,9 +285,10 @@ TEST_F(WorkerPoolTest, ShutdownGivesBackJobThatCooperates) {
     const auto id = add_job("test", 1);  // its only attempt
     std::promise<void> started;
     WorkerPool pool(options(1), with_handler([&](JobContext& context) -> Result {
-        started.set_value();
-        return context.sleep_for(1h) ? Result{taskforge::Success{}} : Result{taskforge::Cancelled{}};
-    }));
+                        started.set_value();
+                        return context.sleep_for(1h) ? Result{taskforge::Success{}}
+                                                     : Result{taskforge::Cancelled{}};
+                    }));
     pool.start();
     started.get_future().wait();
 
@@ -312,10 +314,10 @@ TEST_F(WorkerPoolTest, ShutdownDoesNotWaitForeverOrAbandonJob) {
     short_lease.lease = 600ms;
     short_lease.heartbeat = 100ms;
     WorkerPool stuck(short_lease, with_handler([&](JobContext&) -> Result {
-        started.set_value();
-        released.wait();  // ignores cancellation
-        return taskforge::Success{};
-    }));
+                         started.set_value();
+                         released.wait();  // ignores cancellation
+                         return taskforge::Success{};
+                     }));
     stuck.start();
     started.get_future().wait();
 
@@ -342,11 +344,11 @@ TEST_F(WorkerPoolTest, JobThatRunsTooLongIsRetriedElsewhere) {
     auto limited = options(1);
     limited.max_runtime = 200ms;
     WorkerPool pool(limited, with_handler([](JobContext& context) -> Result {
-        if (context.job().attempts == 1 && !context.sleep_for(1h)) {
-            return taskforge::Cancelled{};
-        }
-        return taskforge::Success{};
-    }));
+                        if (context.job().attempts == 1 && !context.sleep_for(1h)) {
+                            return taskforge::Cancelled{};
+                        }
+                        return taskforge::Success{};
+                    }));
     pool.start();
 
     EXPECT_TRUE(reaches(id, JobStatus::Done));
@@ -369,14 +371,14 @@ TEST_F(WorkerPoolTest, LateResultDoesNotOverwriteNewOwner) {
     const auto id = add_job();
     std::atomic<bool> finished{false};
     WorkerPool pool(options(1), with_handler([&](JobContext&) -> Result {
-        // Another worker takes the job over while this handler runs.
-        auto connection = connect();
-        pqxx::work tx(connection);
-        tx.exec("UPDATE jobs SET lease_owner = 'new owner', attempts = attempts + 1");
-        tx.commit();
-        finished = true;
-        return taskforge::Success{};
-    }));
+                        // Another worker takes the job over while this handler runs.
+                        auto connection = connect();
+                        pqxx::work tx(connection);
+                        tx.exec("UPDATE jobs SET lease_owner = 'new owner', attempts = attempts + 1");
+                        tx.commit();
+                        finished = true;
+                        return taskforge::Success{};
+                    }));
     pool.start();
     EXPECT_TRUE(eventually([&] { return finished.load(); }));
     pool.stop();
@@ -386,13 +388,12 @@ TEST_F(WorkerPoolTest, LateResultDoesNotOverwriteNewOwner) {
 }
 
 TEST_F(WorkerPoolTest, ReconnectsAfterLosingConnections) {
-    WorkerPool pool(options(2), with_handler([](JobContext&) -> Result {
-        return taskforge::Success{};
-    }));
+    WorkerPool pool(options(2), with_handler([](JobContext&) -> Result { return taskforge::Success{}; }));
     pool.start();
     // At least the two workers; maintenance connects in the background.
     EXPECT_GE(query("SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity "
-                    "WHERE datname = current_database() AND pid <> pg_backend_pid()"), 2);
+                    "WHERE datname = current_database() AND pid <> pg_backend_pid()"),
+              2);
 
     EXPECT_TRUE(reaches(add_job(), JobStatus::Done));
 }

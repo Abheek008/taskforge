@@ -43,10 +43,11 @@ protected:
     }
 
     void add_running(int count, const std::string& lease, int attempts = 1, int max_attempts = 5) const {
-        execute("INSERT INTO jobs (type, status, attempts, max_attempts, lease_owner, lease_until, "
-                "heartbeat_at, started_at) SELECT 't', 'running', " + std::to_string(attempts) + ", " +
-                std::to_string(max_attempts) + ", 'gone', now() + interval '" + lease +
-                "', now(), now() FROM generate_series(1, " + std::to_string(count) + ")");
+        execute(
+            "INSERT INTO jobs (type, status, attempts, max_attempts, lease_owner, lease_until, "
+            "heartbeat_at, started_at) SELECT 't', 'running', " +
+            std::to_string(attempts) + ", " + std::to_string(max_attempts) + ", 'gone', now() + interval '" +
+            lease + "', now(), now() FROM generate_series(1, " + std::to_string(count) + ")");
     }
 
     std::vector<taskforge::ReapedJob> reap(int limit = 1000, BackoffPolicy backoff = {}) const {
@@ -75,7 +76,8 @@ TEST_F(ReaperTest, ReturnsExpiredJobToPending) {
 TEST_F(ReaperTest, LeavesValidLeasesAndOtherJobsAlone) {
     add_running(1, "30 seconds");
     execute("INSERT INTO jobs (type) VALUES ('t')");
-    execute("INSERT INTO jobs (type, status, completed_at) VALUES ('t', 'done', now()), ('t', 'dead', now())");
+    execute(
+        "INSERT INTO jobs (type, status, completed_at) VALUES ('t', 'done', now()), ('t', 'dead', now())");
 
     EXPECT_TRUE(reap().empty());
     EXPECT_EQ(find(1).lease_owner, "gone");
@@ -95,8 +97,10 @@ TEST_F(ReaperTest, BacksOffWithinLimits) {
 
     auto connection = connect();
     pqxx::work tx(connection);
-    const auto row = tx.exec("SELECT min(wait), max(wait) FROM (SELECT extract(epoch FROM run_at - "
-                             "updated_at) AS wait FROM jobs)").one_row();
+    const auto row = tx.exec(
+                           "SELECT min(wait), max(wait) FROM (SELECT extract(epoch FROM run_at - "
+                           "updated_at) AS wait FROM jobs)")
+                         .one_row();
     EXPECT_GE(row[0].as<double>(), 0);
     EXPECT_LT(row[0].as<double>(), 1);
     EXPECT_GT(row[1].as<double>(), 7);
@@ -109,8 +113,9 @@ TEST_F(ReaperTest, BackoffRespectsCapAtHighAttempts) {
 
     auto connection = connect();
     pqxx::work tx(connection);
-    EXPECT_LE(tx.exec("SELECT max(extract(epoch FROM run_at - updated_at)) FROM jobs")
-                  .one_field().as<double>(), 10);
+    EXPECT_LE(
+        tx.exec("SELECT max(extract(epoch FROM run_at - updated_at)) FROM jobs").one_field().as<double>(),
+        10);
 }
 
 TEST_F(ReaperTest, ConcurrentReapersHandleEachJobOnce) {
@@ -150,9 +155,8 @@ TEST_F(ReaperTest, DelayRetryAndRecoveryKeepTheirOwnTimes) {
     EXPECT_TRUE(claim().empty());
     execute("UPDATE jobs SET run_at = now()");
     const auto first = claim().at(0);
-    with_repository([&](JobRepository& r) {
-        return r.fail(claim_of(first), {.error = "x", .retry_delay = 1h});
-    });
+    with_repository(
+        [&](JobRepository& r) { return r.fail(claim_of(first), {.error = "x", .retry_delay = 1h}); });
     EXPECT_TRUE(claim().empty()) << "retry before its backoff";
     execute("UPDATE jobs SET run_at = now()");
     ASSERT_EQ(claim().size(), 1U);
@@ -184,9 +188,8 @@ TEST_F(ReaperTest, ZombieWorkerCannotTouchReclaimedJob) {
     const auto zombie_tries_everything = [&] {
         EXPECT_TRUE(with_repository([&](JobRepository& r) { return r.renew({zombie}, 1h); }).empty());
         EXPECT_FALSE(with_repository([&](JobRepository& r) { return r.complete(zombie); }));
-        EXPECT_FALSE(with_repository([&](JobRepository& r) {
-            return r.fail(zombie, {.error = "zombie", .permanent = true});
-        }));
+        EXPECT_FALSE(with_repository(
+            [&](JobRepository& r) { return r.fail(zombie, {.error = "zombie", .permanent = true}); }));
     };
     zombie_tries_everything();  // pending again, nobody owns it
 
@@ -226,15 +229,20 @@ TEST_F(ReaperTest, WorkerPoolRecoversAbandonedJobs) {
         ++runs;
         return taskforge::Success{};
     });
-    taskforge::WorkerPool pool({.database_url = connection_string(), .workers = 2, .poll_interval = 20ms,
-                                .reap_interval = 100ms, .backoff = {.base = 0ms}}, std::move(handlers));
+    taskforge::WorkerPool pool({.database_url = connection_string(),
+                                .workers = 2,
+                                .poll_interval = 20ms,
+                                .reap_interval = 100ms,
+                                .backoff = {.base = 0ms}},
+                               std::move(handlers));
     pool.start();
 
     EXPECT_TRUE(eventually([&] {
         auto connection = connect();
         pqxx::work tx(connection);
         return tx.exec("SELECT count(*) FROM jobs WHERE status = 'done' AND attempts = 2")
-                   .one_field().as<int>() == 300;
+                   .one_field()
+                   .as<int>() == 300;
     }));
     EXPECT_EQ(runs, 300);
 }

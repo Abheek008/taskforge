@@ -51,8 +51,8 @@ protected:
     }
 
     taskforge::HeartbeatOptions options(std::chrono::milliseconds lease) const {
-        return {.database_url = connection_string(), .worker_id = "w", .lease = lease,
-                .interval = lease / 10};
+        return {
+            .database_url = connection_string(), .worker_id = "w", .lease = lease, .interval = lease / 10};
     }
 };
 
@@ -145,8 +145,12 @@ protected:
     }
 
     taskforge::WorkerOptions worker(std::chrono::milliseconds lease) const {
-        return {.database_url = connection_string(), .workers = 1, .poll_interval = 20ms,
-                .lease = lease, .heartbeat = lease / 10, .backoff = {.base = 0ms}};
+        return {.database_url = connection_string(),
+                .workers = 1,
+                .poll_interval = 20ms,
+                .lease = lease,
+                .heartbeat = lease / 10,
+                .backoff = {.base = 0ms}};
     }
 
     static taskforge::HandlerRegistry handling(taskforge::Handler handler) {
@@ -160,9 +164,10 @@ TEST_F(LeasedWorkerTest, LongJobKeepsItsLeaseAndRunsOnce) {
     execute("INSERT INTO jobs (type) VALUES ('test')");
     std::atomic<int> runs{0};
     taskforge::WorkerPool pool(worker(2s), handling([&](JobContext& context) -> Result {
-        ++runs;
-        return context.sleep_for(5s) ? Result{taskforge::Success{}} : Result{taskforge::Cancelled{}};
-    }));
+                                   ++runs;
+                                   return context.sleep_for(5s) ? Result{taskforge::Success{}}
+                                                                : Result{taskforge::Cancelled{}};
+                               }));
     pool.start();
 
     EXPECT_TRUE(eventually([&] { return find(1).status == JobStatus::Done; }));
@@ -173,11 +178,12 @@ TEST_F(LeasedWorkerTest, LongJobKeepsItsLeaseAndRunsOnce) {
 TEST_F(LeasedWorkerTest, ResultIsSavedAfterShortOutage) {
     execute("INSERT INTO jobs (type) VALUES ('test')");
     std::atomic<int> runs{0};
-    taskforge::WorkerPool pool(worker(10s), handling([&](JobContext&) -> Result {
-        ++runs;
-        database().begin_outage();  // the database goes away before the result is saved
-        return taskforge::Success{};
-    }));
+    taskforge::WorkerPool pool(
+        worker(10s), handling([&](JobContext&) -> Result {
+            ++runs;
+            database().begin_outage();  // the database goes away before the result is saved
+            return taskforge::Success{};
+        }));
     pool.start();
     ASSERT_TRUE(eventually([&] { return runs == 1; }));
     std::this_thread::sleep_for(1s);
@@ -208,11 +214,12 @@ TEST_F(LeasedWorkerTest, SavedResultIsRecognisedWhenReplyIsLost) {
     std::atomic<int> runs{0};
     auto metrics = std::make_shared<taskforge::Metrics>();
     taskforge::WorkerPool pool(options, handling([&](JobContext& context) -> Result {
-        ++runs;
-        context.sleep_for(300ms);  // let the reaper's first look finish
-        proxy.arm("SET status = 'done'");
-        return taskforge::Success{};
-    }), metrics);
+                                   ++runs;
+                                   context.sleep_for(300ms);  // let the reaper's first look finish
+                                   proxy.arm("SET status = 'done'");
+                                   return taskforge::Success{};
+                               }),
+                               metrics);
     pool.start();
 
     EXPECT_TRUE(eventually([&] {
@@ -234,15 +241,16 @@ TEST_F(LeasedWorkerTest, LateHandlerDoesNotStopRenewalForNewAttempt) {
     auto options = worker(2s);
     options.workers = 2;
     options.reap_interval = 20ms;
-    taskforge::WorkerPool pool(options, handling([&](JobContext& context) -> Result {
-        if (context.job().attempts == 1) {
-            execute("UPDATE jobs SET lease_until = now() - interval '1 second'");
-            eventually([&] { return second_started.load(); });
-            return taskforge::Success{};  // late: this attempt no longer owns the job
-        }
-        second_started = true;
-        return context.sleep_for(5s) ? Result{taskforge::Success{}} : Result{taskforge::Cancelled{}};
-    }));
+    taskforge::WorkerPool pool(
+        options, handling([&](JobContext& context) -> Result {
+            if (context.job().attempts == 1) {
+                execute("UPDATE jobs SET lease_until = now() - interval '1 second'");
+                eventually([&] { return second_started.load(); });
+                return taskforge::Success{};  // late: this attempt no longer owns the job
+            }
+            second_started = true;
+            return context.sleep_for(5s) ? Result{taskforge::Success{}} : Result{taskforge::Cancelled{}};
+        }));
     pool.start();
 
     EXPECT_TRUE(eventually([&] { return find(1).status == JobStatus::Done; }));

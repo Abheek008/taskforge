@@ -115,7 +115,7 @@ private:
     // after a worker finds nothing and before it waits. Guarded by mutex_.
     int wake_ups_{0};
     bool started_{false};
-    int working_{0};  // threads that have not finished; guarded by mutex_
+    int working_{0};        // threads that have not finished; guarded by mutex_
     bool stopping_{false};  // guarded by mutex_
 };
 

@@ -14,7 +14,7 @@ class HttpApi {
 public:
     // `threads` is how many requests can be handled at once.
     HttpApi(JobService& service, int threads,
-            std::shared_ptr<Metrics> metrics = std::make_shared<Metrics>());
+            const std::shared_ptr<Metrics>& metrics = std::make_shared<Metrics>());
     ~HttpApi();  // calls stop()
 
     HttpApi(const HttpApi&) = delete;

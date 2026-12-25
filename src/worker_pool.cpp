@@ -122,9 +122,16 @@ bool WorkerPool::stop(std::chrono::milliseconds grace) {
         heartbeats_.cancel_all(CancelReason::Shutdown);
         finished = wait_for_workers(now + grace);
     }
-    listener_.stop();
-    maintenance_.stop();
-    heartbeats_.stop();  // last, so that running jobs keep their leases until now
+    // They normally end at once. A stuck network must not hold up the shutdown.
+    const auto deadline = std::max(now + grace, std::chrono::steady_clock::now() + 1s);
+    const bool listener_ended = listener_.stop(deadline);
+    const bool maintenance_ended = maintenance_.stop(deadline);
+    // Last, so that running jobs keep their leases until now.
+    const bool heartbeats_ended = heartbeats_.stop(deadline);
+    if (!listener_ended || !maintenance_ended || !heartbeats_ended) {
+        log_event(spdlog::level::err, "network_calls_still_waiting", {{"worker_id", id_}});
+        return false;
+    }
     if (!finished) {
         // Their leases will expire, and another worker will recover the jobs.
         log_event(spdlog::level::err, "handlers_still_running", {{"worker_id", id_}});
@@ -211,7 +218,10 @@ std::vector<Job> WorkerPool::claim_one(pqxx::connection& connection) {
         request.order = ClaimOrder::LongestDue;
     }
 
-    pqxx::work tx(connection);
+    // Each claim is one statement, which PostgreSQL runs as a transaction of its
+    // own. An explicit one would add BEGIN and COMMIT, two more round trips, and
+    // hold the claim's row locks across them. BENCHMARKS.md has the numbers.
+    pqxx::nontransaction tx(connection);
     JobRepository repository(tx);
     auto claimed = repository.claim(request);
     if (claimed.empty() && request.order == ClaimOrder::LongestDue) {
@@ -219,7 +229,6 @@ std::vector<Job> WorkerPool::claim_one(pqxx::connection& connection) {
         request.order = ClaimOrder::Priority;
         claimed = repository.claim(request);
     }
-    tx.commit();
     return claimed;
 }
 
@@ -370,7 +379,7 @@ std::string WorkerPool::metric_type(const Job& job) const {
 std::optional<JobStatus> WorkerPool::try_record(pqxx::connection& connection, const Job& job,
                                                 const std::optional<Failure>& failure,
                                                 bool give_back) {
-    pqxx::work tx(connection);
+    pqxx::nontransaction tx(connection);  // one statement, as in claim_one()
     JobRepository repository(tx);
     std::optional<JobStatus> status;
     if (failure) {
@@ -382,7 +391,6 @@ std::optional<JobStatus> WorkerPool::try_record(pqxx::connection& connection, co
     } else if (repository.complete(claim_of(job))) {
         status = JobStatus::Done;
     }
-    tx.commit();
     return status;
 }
 

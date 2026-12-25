@@ -25,18 +25,16 @@ HeartbeatManager::Hold::~Hold() {
 }
 
 void HeartbeatManager::start() {
-    thread_ = std::thread(&HeartbeatManager::run, this);
+    thread_.start([this] { run(); });
 }
 
-void HeartbeatManager::stop() {
+bool HeartbeatManager::stop(BackgroundThread::Deadline deadline) {
     {
         const std::lock_guard lock(mutex_);
         stopping_ = true;
     }
     stop_requested_.notify_all();
-    if (thread_.joinable()) {
-        thread_.join();
-    }
+    return thread_.join_by(deadline);
 }
 
 HeartbeatManager::Hold HeartbeatManager::hold(const Job& job,

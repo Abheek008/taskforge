@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <exception>
+#include <thread>
 #include <utility>
 
 #include <pqxx/pqxx>
@@ -25,14 +26,12 @@ Listener::~Listener() {
 }
 
 void Listener::start() {
-    thread_ = std::thread(&Listener::run, this);
+    thread_.start([this] { run(); });
 }
 
-void Listener::stop() {
+bool Listener::stop(BackgroundThread::Deadline deadline) {
     stopping_ = true;
-    if (thread_.joinable()) {
-        thread_.join();
-    }
+    return thread_.join_by(deadline);
 }
 
 void Listener::run() {

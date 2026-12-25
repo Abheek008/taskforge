@@ -56,7 +56,7 @@ Running rows are limited by worker slots, so reading them all is cheap. In a scr
 | **Claim per thread** | No in-memory queue; never holds more than it can run | More small queries when idle |
 | One dispatcher feeding threads | Fewer queries, efficient batches | A queue to bound, drain and heartbeat; one point of failure |
 
-**Revisit if** Phase 5 shows claim queries are the limit.
+Measured in Phase 5: waiting for the network and the disk is the limit, not the number of claim queries.
 
 ## 7. Polling, with NOTIFY as a hint
 
@@ -169,3 +169,21 @@ This replaces the Phase 1 design, which allowed a late finish.
 | Lock the queue, count, then claim | Correct | Claims on that queue were about 5 times slower |
 
 A queue served by one worker process is already limited by its number of threads. **Revisit if** a real queue needs more than one process and a limit.
+
+## 20. Claims and results are single statements
+
+| Option | For | Against |
+|---|---|---|
+| **One statement, no explicit transaction** | Two round trips for each job instead of six; row locks are held for less time | Only works while each step is one statement |
+| BEGIN, statement, COMMIT | Room for more statements | 41 to 43% slower in the comparison |
+| Prepared statements as well | Another 9 to 12% | Fails with some poolers; PostgreSQL may choose a worse general plan |
+
+Jobs are still enqueued inside the caller's transaction, which is the point of TaskForge.
+
+## 21. Shutdown does not wait for the network
+
+| Option | For | Against |
+|---|---|---|
+| **Give background threads the same deadline as handlers** | The process always ends in time | It may leave without closing its connections |
+| Wait for them | Tidy | Never ends if the network has silently stopped |
+| Set TCP timeouts only | Also helps running workers | Differs between systems, and still takes many seconds |

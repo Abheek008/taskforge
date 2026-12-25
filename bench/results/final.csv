@@ -1,0 +1,946 @@
+repetition,experiment,settings,metric,value
+1,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,846.686
+1,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.333571
+1,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.127783
+1,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,1649.37
+1,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.733637
+1,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.166849
+1,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,2568.41
+1,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,1.30764
+1,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.303633
+1,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,3437.13
+1,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,2.1572
+1,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.286063
+1,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,4237.64
+1,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,3.35404
+1,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.330923
+1,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,16.2485
+1,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.0370218
+1,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.00446683
+1,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,65.8348
+1,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.132928
+1,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.0123889
+1,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,259.932
+1,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.383059
+1,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.0320764
+1,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,jobs_per_s,4747.71
+1,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,database_cores,2.95796
+1,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,client_cores,0.339246
+1,drain,jobs=10000 workers=8,submitted,10000
+1,drain,jobs=10000 workers=8,claims,10000
+1,drain,jobs=10000 workers=8,claimed_twice,0
+1,drain,jobs=10000 workers=8,never_claimed,0
+1,drain,jobs=10000 workers=8,done,10000
+1,drain,jobs=10000 workers=8,dead,0
+1,drain,jobs=10000 workers=8,remaining,0
+1,drain,jobs=10000 workers=8,seconds,2.0773
+1,claim_batch,threads=4 batch=1,jobs_per_s,3499.6
+1,claim_batch,threads=4 batch=10,jobs_per_s,7336.02
+1,claim_batch,threads=4 batch=50,jobs_per_s,8204.02
+1,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,1048.29
+1,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,0.961584
+1,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,1.09092
+1,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.162542
+1,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3307.21
+1,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,1.14813
+1,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,3.00113
+1,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.803357
+1,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3483.1
+1,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,3.92104
+1,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,14.6637
+1,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,database_cores,1.19601
+1,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,jobs_per_s,5859.52
+1,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p50_ms,2.32096
+1,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p99_ms,12.6487
+1,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,database_cores,1.86453
+1,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,jobs_per_s,7124.98
+1,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p50_ms,1.95521
+1,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p99_ms,11.8598
+1,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,database_cores,2.09828
+1,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,jobs_per_s,8597.63
+1,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p50_ms,45.7132
+1,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p99_ms,56.872
+1,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,database_cores,0.978429
+1,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,jobs_per_s,2807.36
+1,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p50_ms,1.32242
+1,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p99_ms,3.33742
+1,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,database_cores,0.796255
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,103.019
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,333.187
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,389.328
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,442.471
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,103.019
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,389.328
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,8.22379
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.3168
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+1,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,18
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,10.2229
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,13.5256
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,13.7135
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,14.4863
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,10.223
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,13.7136
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,8.98071
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.3845
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+1,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,1
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,246.53
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,449.948
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,511.512
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,527.825
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,246.53
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,511.512
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,6.27421
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,11.8811
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+1,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,245
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,6.64804
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,12.3056
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,13.5467
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,22.5506
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,6.64817
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,13.5467
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,5.80729
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.3648
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+1,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,3
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p50_ms,7.22629
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p95_ms,12.2208
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p99_ms,12.7902
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_max_ms,14.1085
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p50_ms,32.517
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p99_ms,42.1834
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p50_ms,6.52913
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p99_ms,11.8641
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,samples,1600
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,not_run,0
+1,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,deepest_queue,1
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,1
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,1
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,1
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,1
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,1
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,0
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,1
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,1
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,1
+1,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,0
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,7.51812
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,12.196
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,12.923
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,19.8093
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,20.2813
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,27.3412
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,6.81783
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,12.1732
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,8000
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,0
+1,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,1
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,261
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,509
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,746
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,989
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,1240
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,1485
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,1736
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,1984
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,2224
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,2468
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,2716
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,2965
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,3218
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,3471
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,3720
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,3973
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,4228
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,4471
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,4724
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,4979
+1,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,5222
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,3830.2
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,6547.53
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,6791.73
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,6859.51
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,3843.36
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,6805.51
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,5.09175
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,10.9095
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,10524
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,5476
+1,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,5222
+1,pgbench,clients=8 script=tpcb-like,tps,7960.060147
+1,pgbench,clients=8 script=simple-update,tps,12079.307014
+2,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,845.381
+2,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.347623
+2,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.103103
+2,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,1606.88
+2,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.724199
+2,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.166648
+2,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,2454.4
+2,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,1.28612
+2,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.303178
+2,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,3401.41
+2,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,2.11893
+2,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.287419
+2,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,4407.2
+2,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,3.37051
+2,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.34448
+2,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,16.214
+2,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.0349063
+2,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.00387415
+2,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,64.9625
+2,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.133954
+2,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.0124993
+2,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,263.654
+2,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.388174
+2,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.032804
+2,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,jobs_per_s,4682.87
+2,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,database_cores,2.91713
+2,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,client_cores,0.338658
+2,drain,jobs=10000 workers=8,submitted,10000
+2,drain,jobs=10000 workers=8,claims,10000
+2,drain,jobs=10000 workers=8,claimed_twice,0
+2,drain,jobs=10000 workers=8,never_claimed,0
+2,drain,jobs=10000 workers=8,done,10000
+2,drain,jobs=10000 workers=8,dead,0
+2,drain,jobs=10000 workers=8,remaining,0
+2,drain,jobs=10000 workers=8,seconds,2.95274
+2,claim_batch,threads=4 batch=1,jobs_per_s,3288.94
+2,claim_batch,threads=4 batch=10,jobs_per_s,7180.02
+2,claim_batch,threads=4 batch=50,jobs_per_s,8094.02
+2,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,1025.68
+2,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,0.977042
+2,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,1.10958
+2,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.164264
+2,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3137.15
+2,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,1.18554
+2,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,3.10267
+2,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.81237
+2,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3432.94
+2,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,4.02192
+2,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,14.8738
+2,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,database_cores,1.16353
+2,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,jobs_per_s,5855.4
+2,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p50_ms,2.33137
+2,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p99_ms,12.6096
+2,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,database_cores,1.87404
+2,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,jobs_per_s,7094.73
+2,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p50_ms,1.9995
+2,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p99_ms,11.9301
+2,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,database_cores,2.05485
+2,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,jobs_per_s,8487.96
+2,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p50_ms,46.2884
+2,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p99_ms,62.6605
+2,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,database_cores,1.00496
+2,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,jobs_per_s,3232.36
+2,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p50_ms,1.16063
+2,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p99_ms,3.27142
+2,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,database_cores,0.817475
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,88.1442
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,273.455
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,356.837
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,428.161
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,88.1443
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,356.837
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,8.72179
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,11.9036
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+2,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,21
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,10.9114
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,12.9724
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,13.2337
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,14.6536
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,10.9115
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,13.2338
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,9.81483
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.0457
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+2,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,1
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,233.071
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,417.838
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,471.681
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,529.411
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,233.071
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,471.681
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,6.28392
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,11.5373
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+2,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,204
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,6.28792
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,11.8478
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,12.4812
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,22.1727
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,6.28796
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,12.4813
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,5.50279
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,11.6337
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+2,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,4
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p50_ms,7.16733
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p95_ms,11.937
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p99_ms,12.1898
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_max_ms,13.7417
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p50_ms,32.6878
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p99_ms,41.918
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p50_ms,6.45121
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p99_ms,11.5318
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,samples,1600
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,not_run,0
+2,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,deepest_queue,1
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,1
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,1
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,1
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,0
+2,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,0
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,6.92188
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,11.7523
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,12.4678
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,21.9923
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,19.8039
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,26.9785
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,6.31842
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,11.7777
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,8000
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,0
+2,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,1
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,248
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,483
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,728
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,952
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,1189
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,1429
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,1657
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,1890
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,2136
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,2372
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,2614
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,2854
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,3090
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,3333
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,3577
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,3812
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,4048
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,4287
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,4531
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,4775
+2,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,5017
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,3684.19
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,6287.62
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,6528.74
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,6590.29
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,3697.79
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,6540.33
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,4.88771
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,10.649
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,10734
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,5266
+2,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,5017
+2,pgbench,clients=8 script=tpcb-like,tps,9555.586077
+2,pgbench,clients=8 script=simple-update,tps,14704.917954
+3,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,976.978
+3,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.392768
+3,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.122361
+3,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,1855.8
+3,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.806396
+3,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.189897
+3,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,2941.5
+3,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,1.51643
+3,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.196405
+3,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,2395.74
+3,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,3.31995
+3,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.19088
+3,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,4618.39
+3,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,3.61465
+3,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.350125
+3,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,16.2093
+3,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.0364556
+3,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.00406778
+3,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,65.9363
+3,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.134602
+3,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.0125259
+3,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,275.219
+3,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.299663
+3,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.0329727
+3,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,jobs_per_s,4857.36
+3,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,database_cores,3.12141
+3,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,client_cores,0.346884
+3,drain,jobs=10000 workers=8,submitted,10000
+3,drain,jobs=10000 workers=8,claims,10000
+3,drain,jobs=10000 workers=8,claimed_twice,0
+3,drain,jobs=10000 workers=8,never_claimed,0
+3,drain,jobs=10000 workers=8,done,10000
+3,drain,jobs=10000 workers=8,dead,0
+3,drain,jobs=10000 workers=8,remaining,0
+3,drain,jobs=10000 workers=8,seconds,2.0403
+3,claim_batch,threads=4 batch=1,jobs_per_s,3804.07
+3,claim_batch,threads=4 batch=10,jobs_per_s,7937.77
+3,claim_batch,threads=4 batch=50,jobs_per_s,9396.11
+3,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,1243.79
+3,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,0.807
+3,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,1.08904
+3,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.195599
+3,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3974.08
+3,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,0.941042
+3,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,2.52096
+3,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.894552
+3,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3902.13
+3,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,3.36338
+3,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,14.1149
+3,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,database_cores,1.2912
+3,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,jobs_per_s,6280.22
+3,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p50_ms,2.22508
+3,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p99_ms,12.2132
+3,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,database_cores,2.07442
+3,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,jobs_per_s,7490.01
+3,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p50_ms,1.88683
+3,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p99_ms,7.67837
+3,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,database_cores,2.31809
+3,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,jobs_per_s,9731.39
+3,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p50_ms,40.2036
+3,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p99_ms,52.7248
+3,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,database_cores,1.1448
+3,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,jobs_per_s,3230.88
+3,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p50_ms,1.13329
+3,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p99_ms,3.18721
+3,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,database_cores,0.872937
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,84.9228
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,259.374
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,314.946
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,364.519
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,84.9228
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,314.946
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,9.5515
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.0268
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+3,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,17
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,10.6435
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,13.1351
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,13.2653
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,15.4898
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,10.6435
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,13.2655
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,9.55704
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.0546
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+3,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,1
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,247.534
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,450.837
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,525.721
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,567.949
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,247.534
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,525.721
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,6.16783
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.3044
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+3,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,237
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,6.09321
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,11.9876
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,12.8867
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,21.0185
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,6.09325
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,12.8868
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,5.36742
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,11.8818
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+3,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,3
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p50_ms,7.30638
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p95_ms,12.0006
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p99_ms,12.3418
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_max_ms,13.8622
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p50_ms,32.3838
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p99_ms,42.0963
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p50_ms,6.64354
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p99_ms,11.6605
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,samples,1600
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,not_run,0
+3,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,deepest_queue,1
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,1
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,2
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,1
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,0
+3,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,0
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,7.19854
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,11.8409
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,12.6392
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,23.7447
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,20.055
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,27.1709
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,6.5495
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,11.868
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,8000
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,0
+3,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,2
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,254
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,499
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,746
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,986
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,1236
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,1475
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,1716
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,1952
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,2192
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,2436
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,2678
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,2925
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,3173
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,3419
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,3670
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,3919
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,4160
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,4400
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,4645
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,4886
+3,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,5129
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,3790.15
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,6429.83
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,6655.2
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,6714.13
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,3802.38
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,6667.5
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,4.98821
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,10.674
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,10634
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,5366
+3,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,5129
+3,pgbench,clients=8 script=tpcb-like,tps,9100.448299
+3,pgbench,clients=8 script=simple-update,tps,14041.995065
+4,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,959.818
+4,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.384108
+4,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.12101
+4,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,1807.68
+4,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.792814
+4,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.174363
+4,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,2763.18
+4,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,1.41896
+4,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.304665
+4,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,3555.92
+4,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,2.39391
+4,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.290992
+4,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,4723.27
+4,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,3.49543
+4,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.354551
+4,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,16.2259
+4,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.0380859
+4,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.00418004
+4,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,64.8369
+4,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.157839
+4,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.0154127
+4,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,263.48
+4,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.426075
+4,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.0357755
+4,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,jobs_per_s,2917.21
+4,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,database_cores,3.97354
+4,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,client_cores,0.223845
+4,drain,jobs=10000 workers=8,submitted,10000
+4,drain,jobs=10000 workers=8,claims,10000
+4,drain,jobs=10000 workers=8,claimed_twice,0
+4,drain,jobs=10000 workers=8,never_claimed,0
+4,drain,jobs=10000 workers=8,done,10000
+4,drain,jobs=10000 workers=8,dead,0
+4,drain,jobs=10000 workers=8,remaining,0
+4,drain,jobs=10000 workers=8,seconds,2.03004
+4,claim_batch,threads=4 batch=1,jobs_per_s,3729.8
+4,claim_batch,threads=4 batch=10,jobs_per_s,7963.11
+4,claim_batch,threads=4 batch=50,jobs_per_s,9097.53
+4,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,1197.42
+4,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,0.841625
+4,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,1.16421
+4,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.184064
+4,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3745.01
+4,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,1.00183
+4,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,2.65875
+4,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.878243
+4,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3850.49
+4,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,3.51704
+4,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,14.3345
+4,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,database_cores,1.23953
+4,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,jobs_per_s,6354.23
+4,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p50_ms,2.22583
+4,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p99_ms,12.3541
+4,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,database_cores,1.89594
+4,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,jobs_per_s,7415.93
+4,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p50_ms,1.92129
+4,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p99_ms,11.4398
+4,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,database_cores,2.23152
+4,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,jobs_per_s,9695.37
+4,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p50_ms,40.7212
+4,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p99_ms,50.4644
+4,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,database_cores,1.07893
+4,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,jobs_per_s,3130.17
+4,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p50_ms,1.18808
+4,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p99_ms,3.17663
+4,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,database_cores,0.85567
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,87.1811
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,296.181
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,375.254
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,410.483
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,87.1812
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,375.255
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,8.70571
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.104
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+4,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,20
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,9.56742
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,13.2588
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,13.4328
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,15.9656
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,9.56754
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,13.4329
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,8.43358
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.1718
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+4,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,1
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,198.049
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,418.988
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,460.009
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,483.532
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,198.049
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,460.009
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,6.22721
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,11.5849
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+4,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,222
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,6.44304
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,12.1085
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,13.0064
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,21.4378
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,6.44308
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,13.0065
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,5.68042
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.0305
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+4,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,3
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p50_ms,7.53492
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p95_ms,12.0538
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p99_ms,12.5661
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_max_ms,22.1409
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p50_ms,33.0015
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p99_ms,42.0605
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p50_ms,6.93987
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p99_ms,11.7092
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,samples,1600
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,not_run,0
+4,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,deepest_queue,2
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,1
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,1
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,1
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,2
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,0
+4,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,0
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,7.32725
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,11.9759
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,12.862
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,23.475
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,20.088
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,27.2863
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,6.69758
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,12.0856
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,8000
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,0
+4,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,2
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,239
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,475
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,716
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,960
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,1207
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,1466
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,1710
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,1953
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,2211
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,2448
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,2704
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,2952
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,3197
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,3443
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,3693
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,3937
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,4183
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,4432
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,4673
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,4915
+4,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,5174
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,3829.61
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,6494.87
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,6723.68
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,6780.26
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,3842.36
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,6737.82
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,5.04029
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,10.9677
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,10581
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,5419
+4,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,5174
+4,pgbench,clients=8 script=tpcb-like,tps,8816.660078
+4,pgbench,clients=8 script=simple-update,tps,13654.059171
+5,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,928.187
+5,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.37372
+5,throughput,workers=1 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.114055
+5,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,1753.6
+5,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,0.768344
+5,throughput,workers=2 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.172075
+5,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,1955.1
+5,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,1.91665
+5,throughput,workers=4 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.175684
+5,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,3617.39
+5,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,2.20655
+5,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.302908
+5,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,jobs_per_s,4441.79
+5,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,database_cores,3.47077
+5,throughput,workers=16 handler_ms=0 backlog=60000 seconds=4 sync=1,client_cores,0.337638
+5,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,16.2344
+5,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.0370901
+5,throughput,workers=1 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.00397443
+5,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,67.9903
+5,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.121204
+5,throughput,workers=4 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.0127774
+5,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,jobs_per_s,263.843
+5,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,database_cores,0.349489
+5,throughput,workers=16 handler_ms=50 backlog=60000 seconds=4 sync=1,client_cores,0.0336275
+5,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,jobs_per_s,4798.45
+5,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,database_cores,2.99462
+5,throughput,workers=8 handler_ms=0 backlog=60000 seconds=4 sync=0,client_cores,0.348109
+5,drain,jobs=10000 workers=8,submitted,10000
+5,drain,jobs=10000 workers=8,claims,10000
+5,drain,jobs=10000 workers=8,claimed_twice,0
+5,drain,jobs=10000 workers=8,never_claimed,0
+5,drain,jobs=10000 workers=8,done,10000
+5,drain,jobs=10000 workers=8,dead,0
+5,drain,jobs=10000 workers=8,remaining,0
+5,drain,jobs=10000 workers=8,seconds,2.06298
+5,claim_batch,threads=4 batch=1,jobs_per_s,3617.11
+5,claim_batch,threads=4 batch=10,jobs_per_s,7727.85
+5,claim_batch,threads=4 batch=50,jobs_per_s,8688.3
+5,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,1136.54
+5,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,0.880834
+5,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,1.01412
+5,enqueue,clients=1 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.18105
+5,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3480.82
+5,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,1.05546
+5,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,3.07883
+5,enqueue,clients=4 per_tx=1 notify=1 payload=100 sync=1,database_cores,0.891066
+5,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,jobs_per_s,3608.47
+5,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p50_ms,3.70217
+5,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,tx_p99_ms,14.7177
+5,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=1,database_cores,1.27355
+5,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,jobs_per_s,6114.66
+5,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p50_ms,2.32433
+5,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,tx_p99_ms,12.4205
+5,enqueue,clients=16 per_tx=1 notify=0 payload=100 sync=1,database_cores,1.97364
+5,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,jobs_per_s,7455.5
+5,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p50_ms,1.92446
+5,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,tx_p99_ms,11.5327
+5,enqueue,clients=16 per_tx=1 notify=1 payload=100 sync=0,database_cores,2.11876
+5,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,jobs_per_s,9097.79
+5,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p50_ms,42.899
+5,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,tx_p99_ms,61.1684
+5,enqueue,clients=4 per_tx=100 notify=1 payload=100 sync=1,database_cores,1.06925
+5,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,jobs_per_s,3020.09
+5,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p50_ms,1.23612
+5,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,tx_p99_ms,3.24029
+5,enqueue,clients=4 per_tx=1 notify=1 payload=10000 sync=1,database_cores,0.827308
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,80.285
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,252.524
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,302.968
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,335.173
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,80.2852
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,302.969
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,7.58392
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.0563
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+5,latency,rate=50 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,14
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,9.92496
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,13.3475
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,13.5347
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,13.6043
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,9.92504
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,13.5347
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,8.77671
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,12.2005
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,400
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+5,latency,rate=50 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,1
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,242.28
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,437.735
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,465.229
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,509.439
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,242.28
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,465.229
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,6.43021
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,11.7038
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+5,latency,rate=500 workers=4 notify=0 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,220
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p50_ms,6.57033
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p95_ms,12.102
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_p99_ms,12.8842
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,start_max_ms,26.5864
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p50_ms,6.57037
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,finish_p99_ms,12.8843
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p50_ms,5.71225
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,enqueue_p99_ms,11.8762
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,samples,4000
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,not_run,0
+5,latency,rate=500 workers=4 notify=1 poll_ms=500 handler_ms=0 payload=100 seconds=8 depth=0,deepest_queue,3
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p50_ms,7.605
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p95_ms,12.1192
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_p99_ms,12.6473
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,start_max_ms,15.5267
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p50_ms,32.7504
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,finish_p99_ms,42.1684
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p50_ms,6.86975
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,enqueue_p99_ms,11.8937
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,samples,1600
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,not_run,0
+5,latency,rate=200 workers=8 notify=1 poll_ms=500 handler_ms=20 payload=1000 seconds=8 depth=0,deepest_queue,2
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,2
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,2
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,1
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,0
+5,depth,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,1
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,7.25075
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,12.0376
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,12.9862
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,22.2248
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,20.1077
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,27.4076
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,6.59579
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,12.1449
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,7998
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,2
+5,latency,rate=400 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,2
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t0,0
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t1,255
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t2,512
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t3,752
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t4,995
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t5,1239
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t6,1480
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t7,1725
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t8,1986
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t9,2232
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t10,2474
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t11,2720
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t12,2964
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t13,3211
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t14,3464
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t15,3717
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t16,3960
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t17,4203
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t18,4447
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t19,4695
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t20,4942
+5,depth,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,t21,5193
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p50_ms,3852.33
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p95_ms,6506.4
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_p99_ms,6754.96
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,start_max_ms,6814.38
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p50_ms,3865.65
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,finish_p99_ms,6766.13
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p50_ms,5.084
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,enqueue_p99_ms,10.8113
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,samples,10555
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,not_run,5445
+5,latency,rate=800 workers=8 notify=1 poll_ms=500 handler_ms=10 payload=100 seconds=20 depth=1,deepest_queue,5193
+5,pgbench,clients=8 script=tpcb-like,tps,8397.385366
+5,pgbench,clients=8 script=simple-update,tps,12872.757436

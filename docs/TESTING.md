@@ -44,7 +44,9 @@ The SQL is the product, so database behaviour is tested against real PostgreSQL 
 | Fencing | A claims, lease expires, B claims, A completes | A changes 0 rows; B succeeds |
 | Fencing | As above, with A failing or heartbeating | 0 rows |
 | **Fencing after manual retry** | Same worker claims before and after the retry; the old completion arrives | 0 rows |
-| Isolation | Claim under READ COMMITTED and REPEATABLE READ | Difference documented |
+| Isolation | Claim a job that was just taken, under both levels | READ COMMITTED moves on to the next job; REPEATABLE READ raises an error |
+| Network | Nothing passes for longer than a lease | The worker gives up by its own clock, and another finishes the job |
+| Network | Shutdown while every connection is stuck | Ends at its deadline |
 
 ## Worker tests
 
@@ -75,6 +77,12 @@ Crash and signal tests start real processes. Killing a thread would not test the
 | Wake-ups | Listener disconnected when the job is announced | Found after reconnecting |
 | **Wake-ups** | No notification at all | Every job still runs |
 
+## Model-based test
+
+`model_test.cpp` runs 1,500 random operations against the database and against a simple model in memory: enqueue, claim, complete, fail, release, renew, expire, reap and retry, using old claims as well as current ones. After every operation, every row must match the model. One run uses a new seed each time and prints it on failure; another always uses the same one.
+
+It checks combinations that nobody thought to write down. The model is also the shortest description of the rules.
+
 ## Idempotent effects
 
 The test handler inserts into `job_effects`, whose primary key is the job ID. After a forced rerun there must be **two executions and one effect**. A second handler without that protection shows the duplicate, which proves the test can detect one.
@@ -85,14 +93,7 @@ The test handler inserts into `job_effects`, whose primary key is the job ID. Af
 
 That test can use about 35 database connections, and PostgreSQL allows 100, so do not run several copies of the suite against one server at once.
 
-`tests/chaos/run.sh` goes further. It starts its own PostgreSQL container, and clients post jobs through the API while worker processes and PostgreSQL itself are killed. The clients record every ID the API acknowledged. Afterwards:
-
-1. Every acknowledged job exists and is done. This is the "zero lost" check.
-2. There is exactly one job for each idempotency key, although clients repeat requests.
-3. Every job has exactly one protected effect.
-4. Repeated runs and unprotected effects are printed, not hidden.
-
-`docker kill` tests PostgreSQL's crash recovery, not a power failure: the operating system keeps running. Phase 5 adds more scenarios and repeated runs.
+`tests/chaos/run.sh` goes further, with real clients, a real PostgreSQL that is killed and frozen, and frozen workers. [CHAOS.md](CHAOS.md) describes it and reports the results of 60 runs.
 
 Database outages inside the test suite are simulated by closing a test database to connections, so that other tests are not disturbed. A small proxy covers the case where a commit succeeds but its answer is lost.
 
